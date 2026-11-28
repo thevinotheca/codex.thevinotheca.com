@@ -6,7 +6,9 @@ import { stateOfRequest, stateOfVerification, type SignInState } from './states.
 // The request carries no parameter restricting the code to an existing user:
 // registration is refused by the provider's own setting alone. It carries no
 // redirect target either: what the mail holds is a code, not a link, and
-// which of the two it holds is the provider's template's to decide.
+// which of the two it holds is the provider's template's to decide. It
+// carries the widget's token, which the provider checks when its own
+// bot-mitigation setting is on and ignores when it is off.
 
 export interface SessionState {
   status: SessionStatus
@@ -20,9 +22,9 @@ export function onSession(listener: (state: SessionState) => void): () => void {
   return () => data.subscription.unsubscribe()
 }
 
-export async function requestCode(email: string): Promise<SignInState> {
+export async function requestCode(email: string, captchaToken: string): Promise<SignInState> {
   try {
-    const { error } = await backend.auth.signInWithOtp({ email })
+    const { error } = await backend.auth.signInWithOtp({ email, options: { captchaToken } })
     return stateOfRequest(error)
   } catch {
     return 'unavailable'

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { requestCode, verifyCode } from './auth.ts'
+import Challenge, { type Check } from './Challenge.tsx'
 import { SIGN_IN_MESSAGES, type SignInState } from './states.ts'
 
 // The sign-in screen, in two steps: an address and a request for a code;
@@ -7,20 +8,36 @@ import { SIGN_IN_MESSAGES, type SignInState } from './states.ts'
 // follows either step never discloses whether the address has an account.
 // The code's format is guarded loosely: its length is not relied upon, and
 // the provider alone decides whether it is valid.
+//
+// The request waits on the widget's token. A widget that yields none says so
+// here and offers another attempt; that failure happens before any request,
+// is the same for every address, and so is told apart from the provider's
+// outcomes without disclosing anything. Each request spends its token, and
+// the widget is remounted for the next.
+
+const CHALLENGE_FAILED = 'The check before sending a code did not complete. Try it again.'
 
 function SignIn() {
   const [email, setEmail] = useState('')
   const [step, setStep] = useState<'address' | 'code'>('address')
   const [state, setState] = useState<SignInState | undefined>()
   const [busy, setBusy] = useState(false)
+  const [check, setCheck] = useState<Check>({ kind: 'pending' })
+  const [round, setRound] = useState(0)
+
+  function retry() {
+    setCheck({ kind: 'pending' })
+    setRound((r) => r + 1)
+  }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || check.kind !== 'passed') return
     const address = String(new FormData(event.currentTarget).get('email') ?? '').trim()
     setEmail(address)
     setBusy(true)
-    const next = await requestCode(address)
+    const next = await requestCode(address, check.token)
+    retry()
     setState(next)
     if (next === 'requested') setStep('code')
     setBusy(false)
@@ -60,12 +77,19 @@ function SignIn() {
               <span className="field-label">Email address</span>
               <input name="email" type="email" autoComplete="email" defaultValue={email} required />
             </label>
+            <Challenge key={round} onCheck={setCheck} />
           </div>
 
           {message}
+          <div aria-live="polite">
+            {check.kind === 'failed' && <p className="book-line">{CHALLENGE_FAILED}</p>}
+          </div>
 
           <nav className="screen-actions">
-            <button className="action" type="submit" disabled={busy}>Send code</button>
+            {check.kind === 'failed' && (
+              <button className="action" type="button" onClick={retry} disabled={busy}>Try again</button>
+            )}
+            <button className="action" type="submit" disabled={busy || check.kind !== 'passed'}>Send code</button>
           </nav>
         </form>
       ) : (
