@@ -205,6 +205,7 @@ function Book() {
   return (
     <main className="screen">
       <header className="screen-header">
+        <a className="back" href="https://thevinotheca.com/chronicle/">‹ The Library</a>
         <h1 className="screen-title">The Book</h1>
         <div className="meta">
           <div className="author">Jure Skarabot · New York</div>

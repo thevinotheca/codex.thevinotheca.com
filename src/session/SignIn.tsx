@@ -67,8 +67,15 @@ function SignIn() {
   return (
     <main className="screen">
       <header className="screen-header">
+        <a className="back" href="https://thevinotheca.com/chronicle/">‹ The Library</a>
         <h1 className="screen-title">Sign in</h1>
       </header>
+
+      <p className="book-line">
+        The Book is a private record, open by invitation. A code is sent to an address that has
+        been given one. An address that has not been given one receives nothing, and this
+        screen says the same either way — that is deliberate, and not a fault.
+      </p>
 
       {step === 'address' ? (
         <form className="entry-form" onSubmit={send}>

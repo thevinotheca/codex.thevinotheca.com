@@ -8,9 +8,13 @@ import { EditEntry, NewEntry } from './form/EntryForm.tsx'
 import Shell from './session/Shell.tsx'
 import Where from './where/Where.tsx'
 
-// The Book is the landing place and the hub. Every other screen carries a
-// back control to its parent in its header, save the Atlas, which is full
-// screen and floats its back control over the map.
+// The Book is the landing place and the hub. Every screen carries a back
+// control to its parent in its header, save the Atlas, which is full screen
+// and floats its back control over the map.
+//
+// The Book's own parent is the Library, which is a different deployment, so
+// its control and the sign-in screen's are plain anchors rather than router
+// links: there is no route here to carry them to (Position 81).
 //
 // Every route stands behind the shell's gate. Sign-in is a code typed into
 // the gate's own screen, so it returns to no route of its own: the gate lets
