@@ -7,7 +7,7 @@
 // backend's public values are, and nothing selects between keys. The secret
 // is held in the auth provider's settings and nowhere in this repository.
 
-export const SITE_KEY = '1x00000000000000000000AA'
+export const SITE_KEY = '0x4AAAAAAGXMqJFMIYqZvV2J'
 
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js'
 
