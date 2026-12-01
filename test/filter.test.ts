@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Entry } from '../src/entries/entry.ts'
-import { filterEntries, NO_FILTERS, optionsOf, sortEntries } from '../src/book/filter.ts'
+import {
+  DEFAULT_SORT,
+  filterEntries,
+  isFiltered,
+  nextSort,
+  NO_FILTERS,
+  optionsOf,
+  sortEntries,
+  statsOf,
+  type Sort,
+} from '../src/book/filter.ts'
+
+const RATING_DOWN: Sort = { field: 'rating', direction: 'desc' }
+const RATING_UP: Sort = { field: 'rating', direction: 'asc' }
 
 // The Book's filter panel, over entries built in memory. Nothing here is
 // written through the seam or placed in any store.
@@ -81,7 +94,7 @@ test('options come from the member\'s own values, and a country narrows regions'
   assert.deepEqual(all.region, ['Burgundy', 'Loire', 'Piedmont'])
   assert.deepEqual(all.grape, ['Pinot Noir'])
   assert.deepEqual(all.colour, ['red'])
-  assert.deepEqual(all.rating, ['9', '7', '6'])
+  assert.equal('rating' in all, false)
   assert.deepEqual(optionsOf(entries, 'France').region, ['Burgundy', 'Loire'])
   assert.deepEqual(optionsOf(entries, 'Italy').region, ['Piedmont'])
   assert.deepEqual(optionsOf([], '').country, [])
@@ -89,14 +102,14 @@ test('options come from the member\'s own values, and a country narrows regions'
 
 test('every control narrows, and the sort orders what remains', () => {
   const entries = synthetic(400)
-  const f = { ...NO_FILTERS, country: 'France', colour: 'red', rating: '5' }
+  const f = { ...NO_FILTERS, country: 'France', colour: 'red', ratingMin: '5' }
   const shown = filterEntries(entries, f)
   assert.ok(shown.length > 0 && shown.length < entries.length)
   assert.ok(shown.every((e) => e.country === 'France' && e.colour === 'red' && e.rating >= 5))
   assert.equal(filterEntries(entries, { ...f, region: 'Rioja' }).length, 0)
 
-  const down = sortEntries(shown, 'rating-desc')
-  const up = sortEntries(shown, 'rating-asc')
+  const down = sortEntries(shown, RATING_DOWN)
+  const up = sortEntries(shown, RATING_UP)
   for (let i = 1; i < down.length; i++) {
     assert.ok(down[i - 1].rating >= down[i].rating)
     assert.ok(up[i - 1].rating <= up[i].rating)
@@ -104,17 +117,135 @@ test('every control narrows, and the sort orders what remains', () => {
   assert.equal(filterEntries(entries, NO_FILTERS).length, entries.length)
 })
 
-test('equal ratings break by date tasted, most recent first, undated last', () => {
+test('equal ratings break by date tasted, newest first, undated last, in both rating directions', () => {
   const entries = [
     entry({ rating: 8, dateTasted: '2024-01-01' }, 1),
     entry({ rating: 8 }, 2),
     entry({ rating: 8, dateTasted: '2026-01-01' }, 3),
     entry({ rating: 9 }, 4),
   ]
-  assert.deepEqual(sortEntries(entries, 'rating-desc').map((e) => e.id),
+  assert.deepEqual(sortEntries(entries, RATING_DOWN).map((e) => e.id),
     ['synthetic-4', 'synthetic-3', 'synthetic-1', 'synthetic-2'])
-  assert.deepEqual(sortEntries(entries, 'rating-asc').map((e) => e.id),
+  assert.deepEqual(sortEntries(entries, RATING_UP).map((e) => e.id),
     ['synthetic-3', 'synthetic-1', 'synthetic-2', 'synthetic-4'])
+})
+
+test('the rating range bounds both ends, inclusively, and an empty end is no bound', () => {
+  const entries = [6.9, 7.0, 8.5, 9.2, 9.3].map((rating, n) => entry({ rating }, n))
+  const ratings = (ratingMin: string, ratingMax: string) =>
+    filterEntries(entries, { ...NO_FILTERS, ratingMin, ratingMax }).map((e) => e.rating)
+  assert.deepEqual(ratings('7', '9.2'), [7.0, 8.5, 9.2])
+  assert.deepEqual(ratings('9.2', ''), [9.2, 9.3])
+  assert.deepEqual(ratings('', '7'), [6.9, 7.0])
+  assert.deepEqual(ratings('', ''), [6.9, 7.0, 8.5, 9.2, 9.3])
+  assert.deepEqual(ratings('9.5', '9'), [])
+})
+
+test('the vintage range bounds both ends, and NV is excluded while either bound is set', () => {
+  const entries = ['2010', '2015', 'NV', '2019', '2021'].map((vintage, n) => entry({ vintage }, n))
+  const vintages = (vintageMin: string, vintageMax: string) =>
+    filterEntries(entries, { ...NO_FILTERS, vintageMin, vintageMax }).map((e) => e.vintage)
+  assert.deepEqual(vintages('2015', '2019'), ['2015', '2019'])
+  assert.deepEqual(vintages('2015', ''), ['2015', '2019', '2021'])
+  assert.deepEqual(vintages('', '2015'), ['2010', '2015'])
+  assert.deepEqual(vintages('1900', '2100'), ['2010', '2015', '2019', '2021'])
+  assert.deepEqual(vintages('', ''), ['2010', '2015', 'NV', '2019', '2021'])
+})
+
+test('a bound counts as filtering, and the sort is not a filter', () => {
+  assert.equal(isFiltered(NO_FILTERS), false)
+  assert.equal(isFiltered({ ...NO_FILTERS, vintageMax: '2015' }), true)
+  assert.equal(isFiltered({ ...NO_FILTERS, ratingMin: '9' }), true)
+  assert.equal('sort' in NO_FILTERS, false)
+})
+
+test('the Book opens at rating descending, and a field opens in the leaf\'s direction', () => {
+  assert.deepEqual(DEFAULT_SORT, RATING_DOWN)
+  // A numeric field opens descending, a text field ascending.
+  assert.deepEqual(nextSort(DEFAULT_SORT, 'vintage'), { field: 'vintage', direction: 'desc' })
+  assert.deepEqual(nextSort(DEFAULT_SORT, 'producer'), { field: 'producer', direction: 'asc' })
+  assert.deepEqual(nextSort(DEFAULT_SORT, 'tasted'), { field: 'tasted', direction: 'desc' })
+  // The active field reverses, and reverses back.
+  const once = nextSort({ field: 'producer', direction: 'asc' }, 'producer')
+  assert.deepEqual(once, { field: 'producer', direction: 'desc' })
+  assert.deepEqual(nextSort(once, 'producer'), { field: 'producer', direction: 'asc' })
+  assert.deepEqual(nextSort(DEFAULT_SORT, 'rating'), RATING_UP)
+})
+
+test('a field other than rating orders with rating descending beneath it', () => {
+  const entries = [
+    entry({ region: 'Mosel', rating: 8.1 }, 1),
+    entry({ region: 'Burgundy', rating: 8.4 }, 2),
+    entry({ region: 'Mosel', rating: 9.6 }, 3),
+    entry({ region: 'Burgundy', rating: 9.1 }, 4),
+    entry({ region: 'Douro', rating: 7.0 }, 5),
+  ]
+  const ids = (direction: 'asc' | 'desc') =>
+    sortEntries(entries, { field: 'region', direction }).map((e) => e.id)
+  assert.deepEqual(ids('asc'), ['synthetic-4', 'synthetic-2', 'synthetic-5', 'synthetic-3', 'synthetic-1'])
+  assert.deepEqual(ids('desc'), ['synthetic-3', 'synthetic-1', 'synthetic-5', 'synthetic-4', 'synthetic-2'])
+})
+
+test('an entry missing the chosen field sorts last in either direction, rating descending among them', () => {
+  const entries = [
+    entry({ country: 'Italy', rating: 8 }, 1),
+    entry({ rating: 7 }, 2),
+    entry({ country: 'Austria', rating: 9 }, 3),
+    entry({ rating: 9.5 }, 4),
+    entry({ country: '', rating: 8.5 }, 5),
+  ]
+  const ids = (direction: 'asc' | 'desc') =>
+    sortEntries(entries, { field: 'country', direction }).map((e) => e.id)
+  assert.deepEqual(ids('asc'), ['synthetic-3', 'synthetic-1', 'synthetic-4', 'synthetic-5', 'synthetic-2'])
+  assert.deepEqual(ids('desc'), ['synthetic-1', 'synthetic-3', 'synthetic-4', 'synthetic-5', 'synthetic-2'])
+})
+
+test('under Vintage a wine whose vintage is NV sorts with the missing, last in either direction', () => {
+  const entries = [
+    entry({ vintage: 'NV', rating: 9 }, 1),
+    entry({ vintage: '2015', rating: 8 }, 2),
+    entry({ vintage: 'NV', rating: 9.5 }, 3),
+    entry({ vintage: '2019', rating: 7 }, 4),
+  ]
+  const ids = (direction: 'asc' | 'desc') =>
+    sortEntries(entries, { field: 'vintage', direction }).map((e) => e.id)
+  assert.deepEqual(ids('desc'), ['synthetic-4', 'synthetic-2', 'synthetic-3', 'synthetic-1'])
+  assert.deepEqual(ids('asc'), ['synthetic-2', 'synthetic-4', 'synthetic-3', 'synthetic-1'])
+})
+
+test('under Tasted an undated entry sorts last in either direction', () => {
+  const entries = [
+    entry({ dateTasted: '2025-03-01', rating: 8 }, 1),
+    entry({ rating: 9.9 }, 2),
+    entry({ dateTasted: '2026-06-01', rating: 7 }, 3),
+  ]
+  const ids = (direction: 'asc' | 'desc') =>
+    sortEntries(entries, { field: 'tasted', direction }).map((e) => e.id)
+  assert.deepEqual(ids('desc'), ['synthetic-3', 'synthetic-1', 'synthetic-2'])
+  assert.deepEqual(ids('asc'), ['synthetic-1', 'synthetic-3', 'synthetic-2'])
+})
+
+test('the stats row counts the whole record, present values only, grapes as written', () => {
+  const entries = [
+    entry({ country: 'France', region: 'Burgundy', grape: 'Pinot Noir', rating: 9.2 }, 1),
+    entry({ country: 'France', region: 'Loire', grape: 'Chenin Blanc', rating: 8.8 }, 2),
+    entry({ country: 'Italy', region: 'Piedmont', grape: 'Nebbiolo', rating: 9.5 }, 3),
+    entry({ country: 'Italy', region: 'Piedmont', grape: 'Pinot Noir', rating: 7.0 }, 4),
+    // No country, region or grape: counted as a wine and in the average,
+    // and adding nothing to the three distinct counts.
+    entry({ rating: 8.0 }, 5),
+  ]
+  assert.deepEqual(statsOf(entries), {
+    wines: 5,
+    countries: 2,
+    regions: 3,
+    grapes: 3,
+    average: (9.2 + 8.8 + 9.5 + 7.0 + 8.0) / 5,
+  })
+  assert.equal(statsOf(entries).average!.toFixed(2), '8.50')
+  // A filter leaves the figures as they are: they are taken over the record.
+  assert.ok(filterEntries(entries, { ...NO_FILTERS, country: 'Italy' }).length < entries.length)
+  assert.deepEqual(statsOf([]), { wines: 0, countries: 0, regions: 0, grapes: 0, average: undefined })
 })
 
 test('a few hundred entries filter and sort within a frame', () => {
@@ -123,14 +254,15 @@ test('a few hundred entries filter and sort within a frame', () => {
     NO_FILTERS,
     { ...NO_FILTERS, search: 'cuvée 1' },
     { ...NO_FILTERS, country: 'Italy', region: 'Tuscany' },
-    { ...NO_FILTERS, grape: 'Riesling', rating: '7', sort: 'rating-asc' as const },
+    { ...NO_FILTERS, grape: 'Riesling', ratingMin: '7', vintageMax: '2015' },
   ]
+  const sorts: Sort[] = [DEFAULT_SORT, RATING_UP, { field: 'producer', direction: 'asc' }, { field: 'tasted', direction: 'desc' }]
   const times: number[] = []
   for (let round = 0; round < 25; round++) {
-    for (const f of passes) {
+    for (const [i, f] of passes.entries()) {
       const start = performance.now()
       optionsOf(entries, f.country)
-      sortEntries(filterEntries(entries, f), f.sort)
+      sortEntries(filterEntries(entries, f), sorts[i])
       times.push(performance.now() - start)
     }
   }

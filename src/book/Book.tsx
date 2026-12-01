@@ -1,22 +1,30 @@
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { synchroniser, useSync } from '../backend/runtime.ts'
 import type { Entry } from '../entries/index.ts'
-import { COLOUR_LABELS, type Colour } from '../reference/grapes.ts'
+import { COLOUR_LABELS, colourOf, type Colour } from '../reference/grapes.ts'
 import {
+  DEFAULT_SORT,
   filterEntries,
   isFiltered,
+  nextSort,
   NO_FILTERS,
   optionsOf,
+  SORT_FIELDS,
   sortEntries,
+  statsOf,
   type Filters,
   type Options,
   type Sort,
+  type SortField,
 } from './filter.ts'
 import { readBook } from './read.ts'
 
 // The Book: every entry in the codex, read whole before it is filtered and
-// ordered; the panel works over the whole of it.
+// ordered; the panel works over the whole of it. Laid out as the published
+// leaf lays out its book at phone width: the stats row, the filters standing
+// open, the results line, and the list under its sort row, each wine drawn
+// as a record.
 
 // A region tapped at Where you have been arrives with the country it sat
 // under, and the Book opens with those two controls set.
@@ -27,17 +35,33 @@ function arrived(state: unknown): Filters {
     : NO_FILTERS
 }
 
+// A row as a record: producer, then the wine, then vintage, region and
+// country on one line, then the grape with its colour. The rating stands at
+// the top right and the date tasted at the bottom right, beside the last
+// line, which keeps room for it. A field the entry does not have is left out
+// with its separator; a missing date is drawn as the leaf draws it.
 function Row({ entry, unsynced }: { entry: Entry; unsynced: boolean }) {
+  const colour = entry.grape ? colourOf(entry.grape) : undefined
+  const last = unsynced ? 'sync' : entry.grape ? 'grape' : 'place'
   return (
     <li>
       <Link className="row" to={`/entries/${entry.id}`}>
         <span className="row-producer">{entry.producer}</span>
-        <span className="row-wine">
-          <em>{entry.wine}</em> <span className="row-vintage">{entry.vintage}</span>
+        <span className="row-wine">{entry.wine}</span>
+        <span className={last === 'place' ? 'row-place row-last' : 'row-place'}>
+          <span className="row-vintage">{entry.vintage}</span>
+          {entry.region && <><span className="row-sep"> · </span><span className="row-region">{entry.region}</span></>}
+          {entry.country && <><span className="row-sep"> · </span><span className="row-country">{entry.country}</span></>}
         </span>
+        {entry.grape && (
+          <span className={last === 'grape' ? 'row-grape row-last' : 'row-grape'}>
+            <span className={`row-dot row-dot-${colour ?? 'none'}`} aria-hidden="true" />
+            {entry.grape}
+          </span>
+        )}
+        {unsynced && <span className="row-unsynced row-last">Not yet synced</span>}
         <span className="row-rating">{entry.rating.toFixed(1)}</span>
-        {entry.dateTasted && <span className="row-date">{entry.dateTasted}</span>}
-        {unsynced && <span className="row-unsynced">Not yet synced</span>}
+        <span className="row-date">{entry.dateTasted || '—'}</span>
       </Link>
     </li>
   )
@@ -66,80 +90,239 @@ const any = (values: string[], label: (value: string) => string = (v) => v) => (
   </>
 )
 
-// The search field sits above the list and beside it one control, carrying
-// the count of what is showing, that opens the rest of the panel in place.
-// Reset is inside the opened panel; Escape resets wherever a keyboard is.
-function Panel({ filters, setFilters, options, showing, total }: {
+// One end of a range. As in the leaf, a bound takes effect when it is
+// committed, on leaving the field or on Enter, and not at each keystroke, so
+// that a year half typed does not empty the list. The field is drawn afresh
+// whenever its committed value changes or the filters are reset, so a bound
+// typed and not yet committed is cleared with the rest.
+function Bound({ label, value, commit, generation, placeholder, min, max, step, inputMode }: {
+  label: string
+  value: string
+  commit: (value: string) => void
+  generation: number
+  placeholder: string
+  min: number
+  max: number
+  step: number
+  inputMode: 'decimal' | 'numeric'
+}) {
+  // Escape clears every filter; the field it was pressed in commits nothing
+  // as it goes.
+  const escaped = useRef(false)
+  const done = (text: string) => !escaped.current && text.trim() !== value && commit(text.trim())
+  return (
+    <input
+      key={`${generation}:${value}`}
+      type="number"
+      defaultValue={value}
+      aria-label={label}
+      placeholder={placeholder}
+      min={min}
+      max={max}
+      step={step}
+      inputMode={inputMode}
+      enterKeyHint="done"
+      onBlur={(e) => done(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') escaped.current = true
+        if (e.key === 'Enter') done(e.currentTarget.value)
+      }}
+    />
+  )
+}
+
+function Range({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="field" role="group" aria-label={label}>
+      <span className="field-label">{label}</span>
+      <div className="range">{children}</div>
+    </div>
+  )
+}
+
+// The extent of the record's ratings and vintages, shown in the empty
+// bounds as the leaf shows them.
+function extentOf(entries: Entry[]) {
+  const ratings = entries.map((e) => e.rating)
+  const years = entries.filter((e) => e.vintage !== 'NV').map((e) => Number(e.vintage))
+  return {
+    rating: ratings.length ? [Math.min(...ratings).toFixed(1), Math.max(...ratings).toFixed(1)] : ['0.0', '10.0'],
+    vintage: years.length ? [String(Math.min(...years)), String(Math.max(...years))] : ['—', '—'],
+  }
+}
+
+// The panel stands open: seven controls, reflowing by width as the leaf's
+// do. Escape clears every filter wherever a keyboard is.
+function Panel({ filters, setFilters, clear, options, extent, generation }: {
   filters: Filters
   setFilters: (f: Filters) => void
+  clear: () => void
   options: Options
-  showing: number
-  total: number
+  extent: ReturnType<typeof extentOf>
+  generation: number
 }) {
-  const [open, setOpen] = useState(false)
   const set = (k: keyof Filters) => (value: string) => setFilters({ ...filters, [k]: value })
-  const escape = (e: KeyboardEvent) => e.key === 'Escape' && setFilters(NO_FILTERS)
+  const escape = (e: KeyboardEvent) => e.key === 'Escape' && clear()
 
-  // The bar is a child of the screen rather than of a wrapper, so that it
-  // stays in view the length of the list.
   return (
-    <>
-      <div className="filter-bar" onKeyDown={escape}>
+    <div className="filter-panel" onKeyDown={escape}>
+      <label className="field">
+        <span className="field-label">Search</span>
         <input
-          className="filter-search"
           type="search"
           value={filters.search}
           onChange={(e) => set('search')(e.target.value)}
-          placeholder="Search"
-          aria-label="Search producer, wine, region, country, grape"
+          placeholder="Producer, wine, region…"
           autoComplete="off"
           autoCapitalize="off"
           enterKeyHint="search"
         />
-        <button
-          className="filter-toggle"
-          type="button"
-          aria-expanded={open}
-          aria-controls="filter-panel"
-          onClick={() => setOpen(!open)}
-        >
-          <span className="filter-toggle-label">Filter {open ? '▴' : '▾'}</span>
-          <span className="filter-count">{showing} of {total}</span>
-        </button>
-      </div>
+      </label>
+      <Choice label="Country" value={filters.country} onChange={set('country')}>
+        {any(options.country)}
+      </Choice>
+      <Choice label="Grape or category" value={filters.grape} onChange={set('grape')}>
+        {any(options.grape)}
+      </Choice>
+      <Choice label="Region" value={filters.region} onChange={set('region')}>
+        {any(options.region)}
+      </Choice>
+      <Choice label="Colour" value={filters.colour} onChange={set('colour')}>
+        {any(options.colour, (c) => COLOUR_LABELS[c as Colour] ?? c)}
+      </Choice>
+      <Range label="Rating">
+        <Bound
+          label="Lowest rating"
+          value={filters.ratingMin}
+          commit={set('ratingMin')}
+          generation={generation}
+          placeholder={extent.rating[0]}
+          min={0}
+          max={10}
+          step={0.1}
+          inputMode="decimal"
+        />
+        <span className="range-sep">to</span>
+        <Bound
+          label="Highest rating"
+          value={filters.ratingMax}
+          commit={set('ratingMax')}
+          generation={generation}
+          placeholder={extent.rating[1]}
+          min={0}
+          max={10}
+          step={0.1}
+          inputMode="decimal"
+        />
+      </Range>
+      <Range label="Vintage">
+        <Bound
+          label="Earliest vintage"
+          value={filters.vintageMin}
+          commit={set('vintageMin')}
+          generation={generation}
+          placeholder={extent.vintage[0]}
+          min={1900}
+          max={2100}
+          step={1}
+          inputMode="numeric"
+        />
+        <span className="range-sep">to</span>
+        <Bound
+          label="Latest vintage"
+          value={filters.vintageMax}
+          commit={set('vintageMax')}
+          generation={generation}
+          placeholder={extent.vintage[1]}
+          min={1900}
+          max={2100}
+          step={1}
+          inputMode="numeric"
+        />
+      </Range>
+    </div>
+  )
+}
 
-      {open && (
-        <div className="filter-panel" id="filter-panel" onKeyDown={escape}>
-          <Choice label="Country" value={filters.country} onChange={set('country')}>
-            {any(options.country)}
-          </Choice>
-          <Choice label="Region" value={filters.region} onChange={set('region')}>
-            {any(options.region)}
-          </Choice>
-          <Choice label="Grape or category" value={filters.grape} onChange={set('grape')}>
-            {any(options.grape)}
-          </Choice>
-          <Choice label="Colour" value={filters.colour} onChange={set('colour')}>
-            {any(options.colour, (c) => COLOUR_LABELS[c as Colour] ?? c)}
-          </Choice>
-          <Choice label="Rating" value={filters.rating} onChange={set('rating')}>
-            {any(options.rating, (r) => `${r}.0 and above`)}
-          </Choice>
-          <Choice label="Sort by rating" value={filters.sort} onChange={(v) => set('sort')(v as Sort)}>
-            <option value="rating-desc">Highest first</option>
-            <option value="rating-asc">Lowest first</option>
-          </Choice>
-          <button
-            className="action action-quiet filter-reset"
-            type="button"
-            disabled={!isFiltered(filters)}
-            onClick={() => setFilters(NO_FILTERS)}
-          >
-            Reset
-          </button>
-        </div>
+// Above the list: what is showing against the whole, and Reset beside it
+// only when something is filtered.
+function Results({ showing, total, filtered, clear }: {
+  showing: number
+  total: number
+  filtered: boolean
+  clear: () => void
+}) {
+  return (
+    <div className="results">
+      <p className="results-count" role="status">
+        <strong>{showing}</strong> of {total} {total === 1 ? 'wine' : 'wines'}
+      </p>
+      {filtered && (
+        <button className="results-reset" type="button" onClick={clear}>
+          Reset
+        </button>
       )}
-    </>
+    </div>
+  )
+}
+
+const SORT_LABELS: Record<SortField, string> = {
+  producer: 'Producer',
+  wine: 'Wine',
+  vintage: 'Vintage',
+  region: 'Region',
+  country: 'Country',
+  grape: 'Grape / Category',
+  rating: 'Rating',
+  tasted: 'Tasted',
+}
+
+// The sort row: the eight fields as wrapped controls, as the leaf draws its
+// column heads at phone width; the active one tinted and carrying its arrow.
+function SortRow({ sort, setSort }: { sort: Sort; setSort: (s: Sort) => void }) {
+  return (
+    <div className="sort-row" role="group" aria-label="Sort">
+      {SORT_FIELDS.map((field) => {
+        const active = field === sort.field
+        return (
+          <button
+            key={field}
+            className="sort"
+            type="button"
+            aria-pressed={active}
+            aria-label={active
+              ? `${SORT_LABELS[field]}, ${sort.direction === 'asc' ? 'ascending' : 'descending'}`
+              : SORT_LABELS[field]}
+            onClick={() => setSort(nextSort(sort, field))}
+          >
+            {SORT_LABELS[field]}
+            {active && <span className="sort-arrow" aria-hidden="true">{sort.direction === 'asc' ? '↑' : '↓'}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+// The stats row: five figures over the whole record.
+function StatsRow({ entries }: { entries: Entry[] }) {
+  const stats = statsOf(entries)
+  const figures: [string, string][] = [
+    [String(stats.wines), 'wines tasted'],
+    [String(stats.countries), 'countries'],
+    [String(stats.regions), 'regions'],
+    [String(stats.grapes), 'grape categories'],
+    [stats.average === undefined ? '—' : stats.average.toFixed(2), 'average rating'],
+  ]
+  return (
+    <dl className="stats">
+      {figures.map(([value, label]) => (
+        <div className="stat" key={label}>
+          <dt className="stat-label">{label}</dt>
+          <dd className="stat-value">{value}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
@@ -178,6 +361,8 @@ function Book() {
   const [failed, setFailed] = useState(false)
   const location = useLocation()
   const [filters, setFilters] = useState(() => arrived(location.state))
+  const [sort, setSort] = useState<Sort>(DEFAULT_SORT)
+  const [generation, setGeneration] = useState(0)
 
   useEffect(() => {
     let live = true
@@ -197,13 +382,19 @@ function Book() {
     const regions = optionsOf(entries ?? [], next.country).region
     setFilters(regions.includes(next.region) ? next : { ...next, region: '' })
   }
+  // Reset and Escape clear every filter and leave the sort as it is.
+  function clear() {
+    setFilters(NO_FILTERS)
+    setGeneration((g) => g + 1)
+  }
+  const extent = useMemo(() => extentOf(entries ?? []), [entries])
   const shown = useMemo(
-    () => sortEntries(filterEntries(entries ?? [], filters), filters.sort),
-    [entries, filters],
+    () => sortEntries(filterEntries(entries ?? [], filters), sort),
+    [entries, filters, sort],
   )
 
   return (
-    <main className="screen">
+    <main className="screen screen-book">
       <header className="screen-header">
         <a className="back" href="https://thevinotheca.com/chronicle/">‹ The Library</a>
         <h1 className="screen-title">The Book</h1>
@@ -221,15 +412,16 @@ function Book() {
       )}
       {entries && entries.length > 0 && (
         <>
+          <StatsRow entries={entries} />
           <Panel
             filters={filters}
             setFilters={updateFilters}
+            clear={clear}
             options={options}
-            showing={shown.length}
-            total={entries.length}
+            extent={extent}
+            generation={generation}
           />
-          {/* The region is named whichever way it was chosen; the other
-              controls are reported by the count alone. */}
+          {/* The region is named whichever way it was chosen. */}
           {filters.region && (
             <p className="filter-region">
               <span>{filters.region}</span>
@@ -243,13 +435,17 @@ function Book() {
               </button>
             </p>
           )}
-          {shown.length > 0 ? (
-            <ol className="book">
-              {shown.map((entry) => <Row key={entry.id} entry={entry} unsynced={sync.pending?.has(entry.id) ?? false} />)}
-            </ol>
-          ) : (
-            <p className="book-line">No wine in the Book matches.</p>
-          )}
+          <Results showing={shown.length} total={entries.length} filtered={isFiltered(filters)} clear={clear} />
+          <div className="book-list">
+            <SortRow sort={sort} setSort={setSort} />
+            {shown.length > 0 ? (
+              <ol className="book">
+                {shown.map((entry) => <Row key={entry.id} entry={entry} unsynced={sync.pending?.has(entry.id) ?? false} />)}
+              </ol>
+            ) : (
+              <p className="book-empty">No wine in the Book matches.</p>
+            )}
+          </div>
         </>
       )}
 
@@ -263,8 +459,10 @@ function Book() {
         <li><Link to="/account">Account</Link></li>
       </ul>
 
-      <nav className="screen-actions">
-        <Link className="action" to="/entries/new">Add</Link>
+      {/* Add floats at the foot of the screen, compact, clear of the
+          safe area; the screen keeps room below its last line for it. */}
+      <nav className="book-actions">
+        <Link className="action book-add" to="/entries/new">Add</Link>
       </nav>
     </main>
   )
