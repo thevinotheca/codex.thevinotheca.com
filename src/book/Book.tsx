@@ -22,9 +22,9 @@ import { readBook } from './read.ts'
 
 // The Book: every entry in the codex, read whole before it is filtered and
 // ordered; the panel works over the whole of it. Laid out as the published
-// leaf lays out its book at phone width: the stats row, the filters standing
-// open, the results line, and the list under its sort row, each wine drawn
-// as a record.
+// leaf lays out its page: the masthead, the stats row, then the book under
+// its section head — the filters standing open, the results line, and the
+// list under its sort row — and the footer last.
 
 // A region tapped at Where you have been arrives with the country it sat
 // under, and the Book opens with those two controls set.
@@ -85,7 +85,7 @@ function Choice({ label, value, onChange, children }: {
 
 const any = (values: string[], label: (value: string) => string = (v) => v) => (
   <>
-    <option value="">Any</option>
+    <option value="">All</option>
     {values.map((v) => <option key={v} value={v}>{label(v)}</option>)}
   </>
 )
@@ -181,7 +181,7 @@ function Panel({ filters, setFilters, clear, options, extent, generation }: {
       <Choice label="Country" value={filters.country} onChange={set('country')}>
         {any(options.country)}
       </Choice>
-      <Choice label="Grape or category" value={filters.grape} onChange={set('grape')}>
+      <Choice label="Grape / Category" value={filters.grape} onChange={set('grape')}>
         {any(options.grape)}
       </Choice>
       <Choice label="Region" value={filters.region} onChange={set('region')}>
@@ -259,7 +259,7 @@ function Results({ showing, total, filtered, clear }: {
       </p>
       {filtered && (
         <button className="results-reset" type="button" onClick={clear}>
-          Reset
+          Reset filters
         </button>
       )}
     </div>
@@ -395,58 +395,80 @@ function Book() {
 
   return (
     <main className="screen screen-book">
-      <header className="screen-header">
+      <header className="book-masthead">
         <a className="back" href="https://thevinotheca.com/chronicle/">‹ The Library</a>
-        <h1 className="screen-title">The Book</h1>
-        <div className="meta">
-          <div className="author">Jure Skarabot · New York</div>
+        <div className="book-title-row">
+          <div className="book-brand">
+            <h1 className="book-masthead-title">The <em>Book</em></h1>
+            <div className="book-masthead-subtitle">A Codex of Vinotheca</div>
+            <div className="book-masthead-motto">❧ <em>in vino, cognitio</em> ❧</div>
+          </div>
+          <div className="meta">
+            <div className="author">Jure Skarabot · New York</div>
+          </div>
         </div>
       </header>
 
       {sync.phase !== 'idle' && <p className="sync-line" role="status">{SYNC_LINES[sync.phase]}</p>}
       {sync.question && <Attach count={sync.question.count} />}
 
-      {failed && <p className="book-line">The book could not be opened.</p>}
-      {entries?.length === 0 && (
-        <p className="book-line">The Book keeps every wine you taste, with your rating of it.</p>
-      )}
-      {entries && entries.length > 0 && (
-        <>
-          <StatsRow entries={entries} />
-          <Panel
-            filters={filters}
-            setFilters={updateFilters}
-            clear={clear}
-            options={options}
-            extent={extent}
-            generation={generation}
-          />
-          {/* The region is named whichever way it was chosen. */}
-          {filters.region && (
-            <p className="filter-region">
-              <span>{filters.region}</span>
-              <button
-                className="filter-region-clear"
-                type="button"
-                aria-label={`Clear ${filters.region}`}
-                onClick={() => updateFilters({ ...filters, region: '' })}
-              >
-                Clear
-              </button>
-            </p>
-          )}
-          <Results showing={shown.length} total={entries.length} filtered={isFiltered(filters)} clear={clear} />
-          <div className="book-list">
-            <SortRow sort={sort} setSort={setSort} />
-            {shown.length > 0 ? (
-              <ol className="book">
-                {shown.map((entry) => <Row key={entry.id} entry={entry} unsynced={sync.pending?.has(entry.id) ?? false} />)}
-              </ol>
-            ) : (
-              <p className="book-empty">No wine in the Book matches.</p>
-            )}
+      {entries && entries.length > 0 && <StatsRow entries={entries} />}
+
+      {/* The section stands once the record has been read or has failed to
+          open, empty or not; while it is being read, nothing stands here. */}
+      {(failed || entries) && (
+        <section className="section">
+          <div className="section-head">
+            <h2>The <em>book</em></h2>
+            <div className="section-sub">— every wine, every tasting</div>
           </div>
-        </>
+          {failed && <p className="book-line">The book could not be opened.</p>}
+          {entries?.length === 0 && (
+            <p className="book-line">The Book keeps every wine you taste, with your rating of it.</p>
+          )}
+          {entries && entries.length > 0 && (
+            <>
+              <Panel
+                filters={filters}
+                setFilters={updateFilters}
+                clear={clear}
+                options={options}
+                extent={extent}
+                generation={generation}
+              />
+              {/* The region is named whichever way it was chosen. */}
+              {filters.region && (
+                <p className="filter-region">
+                  <span>{filters.region}</span>
+                  <button
+                    className="filter-region-clear"
+                    type="button"
+                    aria-label={`Clear ${filters.region}`}
+                    onClick={() => updateFilters({ ...filters, region: '' })}
+                  >
+                    Clear
+                  </button>
+                </p>
+              )}
+              <Results showing={shown.length} total={entries.length} filtered={isFiltered(filters)} clear={clear} />
+              <div className="book-list">
+                <SortRow sort={sort} setSort={setSort} />
+                {shown.length > 0 ? (
+                  <ol className="book">
+                    {shown.map((entry) => <Row key={entry.id} entry={entry} unsynced={sync.pending?.has(entry.id) ?? false} />)}
+                  </ol>
+                ) : (
+                  <p className="book-empty">
+                    <em>No wines match the current filters.</em>
+                    <br />
+                    Try broadening your search
+                    <span className="hint-pointer">, or press <kbd>Esc</kbd> to reset</span>.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+        </section>
       )}
 
       <ul className="screen-links">
@@ -458,6 +480,11 @@ function Book() {
         <li><Link to="/collection">The Collection</Link></li>
         <li><Link to="/account">Account</Link></li>
       </ul>
+
+      <footer className="page-footer">
+        <div className="footer-motto">❧ <em>in vino, cognitio</em> ❧</div>
+        <div className="footer-copyright">© Jure Skarabot · MMXXVI</div>
+      </footer>
 
       {/* Add floats at the foot of the screen, compact, clear of the
           safe area; the screen keeps room below its last line for it. */}

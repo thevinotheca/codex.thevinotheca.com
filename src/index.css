@@ -1,10 +1,26 @@
 /* The shell. Laid out at phone width first; the carried rules in
    vinotheca.css supply the palette, the paper and the grain. */
 
+/* The codex palette, under Position 133; placed here rather than in the
+   carried file under Position 141. Four of these override values the
+   carried file declares — --rule, --ink, --ink-soft, --ink-faint. Three
+   are additions it does not declare — --rule-soft, --wine-tint, --gold.
+   --border and --ink-muted are aliases declared in the carried file and
+   resolve to the values below without being redeclared here. */
+:root {
+  --rule: #E6DED1;
+  --rule-soft: #F0E8DB;
+  --ink: #1C1A18;
+  --ink-soft: #55504A;
+  --ink-faint: #8A837C;
+  --wine-tint: #F5E8EB;
+  --gold: #A37B3D;
+}
+
 body {
   margin: 0;
   font-family: var(--sans);
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
 }
@@ -17,15 +33,15 @@ main.screen {
   margin: 0 auto;
   padding:
     calc(env(safe-area-inset-top) + 48px)
-    calc(env(safe-area-inset-right) + 24px)
-    calc(env(safe-area-inset-bottom) + 24px)
-    calc(env(safe-area-inset-left) + 24px);
+    calc(env(safe-area-inset-right) + 18px)
+    calc(env(safe-area-inset-bottom) + 40px)
+    calc(env(safe-area-inset-left) + 18px);
   display: flex;
   flex-direction: column;
 }
 
-/* The header: the title, and opposite it the signature, which wraps below
-   it at phone width. A non-Book screen carries its back control above. */
+/* A screen's header: its back control above its title. The Book's header
+   is its masthead, below. */
 
 .screen-header {
   display: flex;
@@ -55,7 +71,7 @@ main.screen {
   font-family: var(--serif);
   font-style: italic;
   font-size: 15px;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 
 .screen-title {
@@ -66,6 +82,80 @@ main.screen {
   letter-spacing: 0.01em;
   color: var(--ink);
   margin: 0 0 8px;
+}
+
+/* Above 700 the screen widens its sides and its foot, and a screen's title
+   takes its larger size. */
+@media (min-width: 701px) {
+  main.screen {
+    padding-right: calc(env(safe-area-inset-right) + 32px);
+    padding-left: calc(env(safe-area-inset-left) + 32px);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 60px);
+  }
+
+  .screen-title { font-size: 56px; }
+}
+
+/* The Book's masthead, the leaf's: the back control above, then the title,
+   subtitle and motto opposite the signature, the two stacking at 700. Its
+   classes carry the book- prefix, the carried file having a masthead and a
+   motto of its own. */
+
+.book-masthead {
+  padding: 40px 0 28px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.book-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.book-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.book-masthead-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 54px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--wine);
+}
+
+.book-masthead-title em {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.book-masthead-subtitle {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.book-masthead-motto {
+  margin-top: 4px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--wine);
+}
+
+@media (max-width: 700px) {
+  .book-masthead-title { font-size: 38px; }
+  .book-title-row { flex-direction: column; align-items: flex-start; }
 }
 
 .screen-links {
@@ -117,6 +207,38 @@ main.screen {
   margin: 24px 0 40px;
 }
 
+/* A section of the page under its head: the title, its second word in the
+   house colour, and a line set quietly beside it. */
+
+.section { margin-top: 48px; }
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.section-head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.section-head h2 em { font-style: italic; color: var(--wine); }
+
+.section-sub {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--ink-faint);
+}
+
 /* The stats row: five figures over the whole record, in the leaf's cells
    divided by hairlines; two to a line at phone width, the fifth across. */
 
@@ -166,6 +288,7 @@ main.screen {
 @media (min-width: 701px) {
   .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stat:nth-child(5) { grid-column: span 2; }
+  .stat-value { font-size: 38px; }
 }
 
 @media (min-width: 1101px) {
@@ -174,9 +297,8 @@ main.screen {
 }
 
 /* The list: the sort row and the rows under it, in the leaf's raised box.
-   The hairline is --border at reduced strength: the leaf's softer rule
-   tone is not in the carried file, nor its tint, which is mixed here from
-   the house colour. */
+   The rows are divided by the codex's softer rule, and a row pressed or
+   under the pointer takes the codex's tint. */
 
 .book-list {
   margin: 0 0 40px;
@@ -205,15 +327,15 @@ main.screen {
   padding: 0 9px;
   font-family: var(--sans);
   font-size: 10px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.2;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--ink-muted);
   background: transparent;
   border: 0;
-  border-radius: 3px;
+  border-radius: 0;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -228,14 +350,27 @@ main.screen {
   font-size: 9px;
 }
 
+/* The empty list, in the leaf's two lines. The hint to press Escape is
+   withheld where there is only a finger. */
+
 .book-empty {
   margin: 0;
   padding: 60px 30px;
   text-align: center;
-  font-family: var(--serif);
   font-style: italic;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--ink-faint);
+}
+
+.book-empty em {
+  font-family: var(--serif);
   font-size: 15px;
   color: var(--ink-soft);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .hint-pointer { display: none; }
 }
 
 /* A row as a record, at 700 and below: producer, the wine, then vintage,
@@ -251,7 +386,7 @@ main.screen {
 }
 
 .book li {
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  border-bottom: 1px solid var(--rule-soft);
 }
 
 .book li:last-child {
@@ -269,7 +404,11 @@ main.screen {
 }
 
 .row:active {
-  background: var(--paper-deep);
+  background: var(--wine-tint);
+}
+
+@media (hover: hover) {
+  .row:hover { background: var(--wine-tint); }
 }
 
 .row-producer {
@@ -357,7 +496,7 @@ main.screen {
   text-align: right;
   font-family: var(--serif);
   font-size: 21px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   color: var(--wine);
@@ -428,7 +567,7 @@ main.screen {
       minmax(76px, 8fr)
       minmax(84px, 14fr)
       66px
-      76px;
+      84px;
   }
 
   .sort-row,
@@ -490,15 +629,16 @@ main.screen {
     text-overflow: ellipsis;
   }
 
-  .row .row-producer { grid-column: 1; }
-  .row .row-wine { grid-column: 2; }
-  .row .row-vintage { grid-column: 3; }
-  .row .row-region { grid-column: 4; }
-  .row .row-country { grid-column: 5; }
+  .row .row-producer { grid-column: 1; font-size: 15px; }
+  .row .row-wine { grid-column: 2; font-size: 13px; }
+  .row .row-vintage { grid-column: 3; font-size: 11.5px; }
+  .row .row-region { grid-column: 4; font-size: 12.5px; }
+  .row .row-country { grid-column: 5; font-size: 11.5px; }
 
   .row .row-grape {
     grid-column: 6;
     display: block;
+    font-size: 12px;
   }
 
   .row-grape .row-dot {
@@ -510,11 +650,13 @@ main.screen {
   .row .row-rating {
     grid-column: 7;
     text-align: right;
+    font-size: 17px;
   }
 
   .row .row-date {
     grid-column: 8;
     text-align: left;
+    font-size: 11px;
   }
 
   /* Not yet synced: its own line beneath the cells, across every column. */
@@ -527,9 +669,10 @@ main.screen {
 }
 
 /* The filter panel, standing open above the list: seven controls on the
-   leaf's grid, two to a line at phone width, three above 700px and seven
-   above 1100px. The labels are the leaf's; the fields keep the entry
-   form's size, at which a phone does not zoom into them. */
+   leaf's grid, two to a line at phone width, three above 680px and seven
+   above 1100px. The labels are the leaf's. At 700 and below the fields keep
+   the entry form's size, at which a phone does not zoom into them; above
+   it they take the leaf's own. */
 
 .filter-panel {
   display: grid;
@@ -540,12 +683,36 @@ main.screen {
   border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
 }
 
-@media (min-width: 701px) {
+@media (min-width: 681px) {
   .filter-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (min-width: 1101px) {
   .filter-panel { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+
+@media (min-width: 701px) {
+  .filter-panel .field input,
+  .filter-panel .field select {
+    min-height: 0;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    background: var(--paper);
+  }
+
+  .filter-panel .field .range input {
+    flex: none;
+    width: 50px;
+    padding: 4px 6px;
+    font-size: 11.5px;
+  }
+
+  .filter-panel .field select {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'><path d='M0 0L4 5L8 0Z' fill='%238A837C'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 24px;
+  }
 }
 
 .filter-panel .field {
@@ -554,7 +721,7 @@ main.screen {
 
 .filter-panel .field-label {
   font-size: 9.5px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -614,7 +781,7 @@ main.screen {
 .results-count strong {
   font-family: var(--serif);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--wine);
 }
 
@@ -625,7 +792,7 @@ main.screen {
   padding: 0 12px;
   font-family: var(--sans);
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--wine);
@@ -692,14 +859,52 @@ main.screen {
   box-shadow: 0 2px 10px rgba(31, 26, 22, 0.25);
 }
 
+/* The Book's masthead supplies its own top padding. Below the last line the
+   Book keeps 40px more than another screen, for the Add. */
 main.screen.screen-book {
-  padding-bottom: calc(env(safe-area-inset-bottom) + 16px + 48px + 24px);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 40px + 40px);
 }
 
 /* Above 700 the Book alone grows with the window, to the leaf's own cap;
    every other screen keeps 780. */
 @media (min-width: 701px) {
-  main.screen.screen-book { max-width: 1440px; }
+  main.screen.screen-book {
+    max-width: 1440px;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 60px + 40px);
+  }
+}
+
+/* The page's footer, last on the Book: the motto, then the copyright. */
+
+.page-footer {
+  margin-top: 80px;
+  padding: 44px 24px 36px;
+  text-align: center;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.footer-motto {
+  margin-bottom: 26px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--wine);
+}
+
+.footer-copyright {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+@media (max-width: 700px) {
+  .page-footer { margin-top: 50px; padding: 32px 16px 28px; }
+  .footer-motto { font-size: 18px; margin-bottom: 20px; }
 }
 
 /* A screen's own actions, held at the foot of the screen. There is no
@@ -723,7 +928,7 @@ main.screen.screen-book {
   font-weight: 500;
   color: var(--paper);
   background: var(--wine);
-  border-radius: 2px;
+  border-radius: 0;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -870,7 +1075,7 @@ button.action:disabled {
   color: var(--ink);
   background: var(--paper-raised);
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: 0;
   -webkit-appearance: none;
   appearance: none;
 }
@@ -1179,18 +1384,4 @@ main.screen-wide {
   margin: 12px 0 0;
   font-size: 14px;
   color: var(--ink-muted);
-}
-
-@media (max-width: 640px) {
-  .meta { flex-basis: 100%; }
-}
-
-@media (min-width: 641px) {
-  main.screen {
-    padding-top: calc(env(safe-area-inset-top) + 80px);
-    padding-left: calc(env(safe-area-inset-left) + 40px);
-    padding-right: calc(env(safe-area-inset-right) + 40px);
-  }
-
-  .screen-title { font-size: 56px; }
 }
