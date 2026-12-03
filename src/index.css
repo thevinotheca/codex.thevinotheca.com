@@ -168,6 +168,11 @@ main.screen {
   .stat:nth-child(5) { grid-column: span 2; }
 }
 
+@media (min-width: 1101px) {
+  .stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .stat:nth-child(5) { grid-column: auto; }
+}
+
 /* The list: the sort row and the rows under it, in the leaf's raised box.
    The hairline is --border at reduced strength: the leaf's softer rule
    tone is not in the carried file, nor its tint, which is mixed here from
@@ -179,8 +184,9 @@ main.screen {
   border: 1px solid var(--border);
 }
 
-/* The sort row: the eight fields as wrapped controls, the active one
-   tinted. Each is held to the height a finger needs. */
+/* The sort row: the eight fields as wrapped controls at 700 and below,
+   the column headings above it; the active one tinted. Each is held to
+   the height a finger needs. */
 
 .sort-row {
   display: flex;
@@ -232,7 +238,7 @@ main.screen {
   color: var(--ink-soft);
 }
 
-/* A row as a record, at every width: producer, the wine, then vintage,
+/* A row as a record, at 700 and below: producer, the wine, then vintage,
    region and country on one line, then the grape with its colour. The
    rating stands at the top right, kept clear by the producer and the wine;
    the date stands at the bottom right, kept clear by whichever line is
@@ -399,10 +405,131 @@ main.screen {
   margin: 24px 0 8px;
 }
 
+/* Above 700 the list draws as the leaf's table: the eight fields of each
+   row in aligned columns, and the sort row standing as their headings on
+   the same template. Each row is its own grid, so the template holds only
+   fixed and fractional tracks; nothing in it is sized by content.
+
+   Vintage, rating and tasted are fixed, their values being of fixed width:
+   each track carries its heading with the arrow. Producer and wine divide
+   in the ratio of the leaf's two caps, 220 and 260; region, country and
+   grape take smaller shares by the length of their values at their type
+   sizes. Each flexible track has a floor that carries its heading with the
+   arrow, wrapping at the space where a heading has one. Headings and cells
+   share one inset, so a heading's text stands over its cell's. */
+
+@media (min-width: 701px) {
+  .book-list {
+    --book-columns:
+      minmax(84px, 22fr)
+      minmax(52px, 26fr)
+      72px
+      minmax(66px, 12fr)
+      minmax(76px, 8fr)
+      minmax(84px, 14fr)
+      66px
+      76px;
+  }
+
+  .sort-row,
+  .row {
+    display: grid;
+    grid-template-columns: var(--book-columns);
+    column-gap: 0;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .sort-row {
+    row-gap: 0;
+  }
+
+  .sort {
+    justify-self: stretch;
+    min-width: 0;
+    padding: 0 6px;
+    white-space: normal;
+    text-align: left;
+  }
+
+  /* Rating, the seventh field, is right-aligned with its heading. */
+  .sort:nth-child(7) {
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .row {
+    align-items: center;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    overflow-wrap: normal;
+  }
+
+  /* The place line gives its three fields to the row's grid; its
+     separators are not drawn. */
+  .row-place {
+    display: contents;
+  }
+
+  .row-sep {
+    display: none;
+  }
+
+  /* Every field placed by column and row, so an absent region, country or
+     grape leaves its cell empty rather than shifting those after it. A
+     value too long for its column ends in an ellipsis. */
+  .row :is(.row-producer, .row-wine, .row-vintage, .row-region, .row-country,
+           .row-grape, .row-rating, .row-date) {
+    grid-row: 1;
+    position: static;
+    min-width: 0;
+    margin: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .row .row-producer { grid-column: 1; }
+  .row .row-wine { grid-column: 2; }
+  .row .row-vintage { grid-column: 3; }
+  .row .row-region { grid-column: 4; }
+  .row .row-country { grid-column: 5; }
+
+  .row .row-grape {
+    grid-column: 6;
+    display: block;
+  }
+
+  .row-grape .row-dot {
+    display: inline-block;
+    margin-right: 7px;
+    vertical-align: 0.05em;
+  }
+
+  .row .row-rating {
+    grid-column: 7;
+    text-align: right;
+  }
+
+  .row .row-date {
+    grid-column: 8;
+    text-align: left;
+  }
+
+  /* Not yet synced: its own line beneath the cells, across every column. */
+  .row .row-unsynced {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 4px 0 0;
+    padding: 0 6px;
+  }
+}
+
 /* The filter panel, standing open above the list: seven controls on the
-   leaf's grid, two to a line at phone width and three above 680px. The
-   labels are the leaf's; the fields keep the entry form's size, at which a
-   phone does not zoom into them. */
+   leaf's grid, two to a line at phone width, three above 700px and seven
+   above 1100px. The labels are the leaf's; the fields keep the entry
+   form's size, at which a phone does not zoom into them. */
 
 .filter-panel {
   display: grid;
@@ -413,8 +540,12 @@ main.screen {
   border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
 }
 
-@media (min-width: 681px) {
+@media (min-width: 701px) {
   .filter-panel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1101px) {
+  .filter-panel { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
 
 .filter-panel .field {
@@ -563,6 +694,12 @@ main.screen {
 
 main.screen.screen-book {
   padding-bottom: calc(env(safe-area-inset-bottom) + 16px + 48px + 24px);
+}
+
+/* Above 700 the Book alone grows with the window, to the leaf's own cap;
+   every other screen keeps 780. */
+@media (min-width: 701px) {
+  main.screen.screen-book { max-width: 1440px; }
 }
 
 /* A screen's own actions, held at the foot of the screen. There is no
