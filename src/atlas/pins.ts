@@ -16,8 +16,7 @@ export interface Place {
 export type Lookup = ReadonlyMap<string, Place>
 
 export interface Pin extends Place {
-  id: string
-  rating: number
+  entry: Entry
   colour?: string
 }
 
@@ -36,6 +35,28 @@ export function lookupOf(carried: Record<string, unknown>, additions: Record<str
   )
 }
 
+// Position 177. Every region resolves to one coordinate — 64 of the record's
+// 65 do — so wines from the same region land on the same point and stack.
+// The offset scatters them within the region, seeded from the entry's id so
+// that a wine sits in the same place at every load. The magnitude is the
+// leaf's, ±0.075°, applied to a regional centroid and so degrading no
+// precision that exists. When per-entry geocoding populates the entry's
+// latitude and longitude, the offset is to be revisited: scattering a real
+// address by eight kilometres is error rather than honesty.
+const SPREAD = 0.15
+
+export function offsetOf(id: string): [number, number] {
+  let h = 0x811c9dc5
+  for (let i = 0; i < id.length; i += 1) {
+    h ^= id.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  const a = (h >>> 0) / 0x1_0000_0000
+  const g = Math.imul(h ^ 0x9e3779b9, 0x85ebca6b)
+  const b = (g >>> 0) / 0x1_0000_0000
+  return [(a - 0.5) * SPREAD, (b - 0.5) * SPREAD]
+}
+
 export function atlasOf(
   entries: Entry[],
   lookup: Lookup,
@@ -45,11 +66,11 @@ export function atlasOf(
   for (const e of entries) {
     const place = e.region === undefined ? undefined : lookup.get(e.region)
     if (!place) continue
+    const [dLat, dLng] = offsetOf(e.id)
     pins.push({
-      id: e.id,
-      lat: place.lat,
-      lng: place.lng,
-      rating: e.rating,
+      entry: e,
+      lat: place.lat + dLat,
+      lng: place.lng + dLng,
       colour: e.grape === undefined ? undefined : colourOf(e.grape),
     })
   }

@@ -1216,11 +1216,120 @@ main.atlas {
   fill-opacity: 0.9;
 }
 
-.pin-red { fill: var(--wine); }
-.pin-white { fill: #e8d48b; }
-.pin-sparkling { fill: #f4ecc2; }
-.pin-rosé { fill: #e59a94; }
-.pin-none { fill: var(--ink-faint); }
+/* Each colour carries a background beside its fill, so that the popup's
+   dot takes its colour from the rule its pin does and the two cannot
+   drift. */
+.pin-red { fill: var(--wine); background: var(--wine); }
+.pin-white { fill: #e8d48b; background: #e8d48b; }
+.pin-sparkling { fill: #f4ecc2; background: #f4ecc2; }
+.pin-rosé { fill: #e59a94; background: #e59a94; }
+.pin-none { fill: var(--ink-faint); background: var(--ink-faint); }
+
+/* The popup, the leaf's own rules with the member's tokens. Leaflet's
+   three popup classes are scoped to the wine popup, the member being an
+   application that will have others. The wrapper's 2px radius is the
+   leaf's value for this element and a deliberate exception to the house
+   radius of 0; it is not to be flattened. */
+
+.wine-popup .leaflet-popup-content-wrapper {
+  border-radius: 2px;
+  font-family: var(--sans);
+  background: var(--paper-raised);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  border: 1px solid var(--rule);
+  padding: 0;
+}
+
+.wine-popup .leaflet-popup-tip {
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+}
+
+.wine-popup .leaflet-popup-content {
+  margin: 0;
+  min-width: 240px;
+  line-height: 1.45;
+}
+
+.popup {
+  padding: 14px 18px;
+}
+
+.popup-producer {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--wine);
+  line-height: 1.1;
+  margin-bottom: 4px;
+}
+
+.popup-wine {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-style: italic;
+  color: var(--ink);
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+
+.popup-meta {
+  font-size: 11px;
+  color: var(--ink-faint);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.popup-meta .sep {
+  opacity: 0.4;
+}
+
+.popup-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.popup-rating strong {
+  font-family: var(--serif);
+  font-size: 18px;
+  color: var(--wine);
+  font-weight: 600;
+}
+
+/* The grape's dot: geometry alone, the colour from its .pin-* rule. The
+   meta line's gap sets it 12px from the grape, as the leaf has it. */
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+
+/* A cluster: its size in --n, set where it is drawn; everything else
+   here, in the house palette. */
+.wine-cluster-dot {
+  width: var(--n);
+  height: var(--n);
+  line-height: var(--n);
+  border-radius: 50%;
+  text-align: center;
+  background: var(--wine);
+  color: var(--paper-raised);
+  border: 2px solid var(--paper-raised);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 12px;
+}
 
 /* The Collection, a section of the Book's page: three small views, in a
    row above 1100 and one above another below it, then the five tall ones

@@ -34,11 +34,27 @@ function entry(fields: Partial<Entry>, n = 0): Entry {
   }
 }
 
-test('a region the lookup holds is placed at its coordinate, sized and coloured', () => {
+test('a region the lookup holds is placed within its region, sized and coloured', () => {
   const atlas = atlasOf([entry({ region: 'Napa Valley', grape: 'Cabernet Sauvignon', rating: 9 })], LOOKUP, colourOf)
-  assert.deepEqual(atlas.pins, [{ id: 'synthetic-0', lat: 38.5, lng: -122.42, rating: 9, colour: 'red' }])
+  assert.equal(atlas.pins.length, 1)
+  const [p] = atlas.pins
+  assert.equal(p.entry.id, 'synthetic-0')
+  assert.equal(p.entry.rating, 9)
+  assert.equal(p.colour, 'red')
+  assert.ok(Math.abs(p.lat - 38.5) <= 0.075)
+  assert.ok(Math.abs(p.lng - -122.42) <= 0.075)
   assert.equal(atlas.unplaced, 0)
   assert.equal(unplacedLine(atlas), undefined)
+})
+
+test('a wine is placed at the same coordinate at every load', () => {
+  const entries = [
+    entry({ region: 'Napa Valley' }, 0),
+    entry({ region: 'Napa Valley' }, 1),
+    entry({ region: 'Napa Valley' }, 2),
+  ]
+  const at = () => atlasOf(entries, LOOKUP, colourOf).pins.map((p) => [p.lat, p.lng])
+  assert.deepEqual(at(), at())
 })
 
 test('the join is exact: no spelling, case or space is resolved', () => {
@@ -57,7 +73,7 @@ test('a region absent from the lookup is unplaced, and the line reads the remain
     entry({ region: 'Napa Valley', grape: 'Cabernet Sauvignon' }, 0),
     entry({ region: 'Santorini', grape: 'Assyrtiko' }, 1),
   ], LOOKUP, colourOf)
-  assert.deepEqual(atlas.pins.map((p) => p.id), ['synthetic-0'])
+  assert.deepEqual(atlas.pins.map((p) => p.entry.id), ['synthetic-0'])
   assert.equal(atlas.unplaced, 1)
   assert.equal(unplacedLine(atlas), '1 wine not placed')
 })
@@ -80,7 +96,7 @@ test('a grape resolving to no colour, or no grape, is placed without a colour an
     entry({ region: 'Napa Valley', grape: 'Not A Grape', rating: 6.5 }, 0),
     entry({ region: 'Napa Valley', rating: 7 }, 1),
   ], LOOKUP, colourOf)
-  assert.deepEqual(atlas.pins.map((p) => [p.id, p.rating, p.colour]), [
+  assert.deepEqual(atlas.pins.map((p) => [p.entry.id, p.entry.rating, p.colour]), [
     ['synthetic-0', 6.5, undefined],
     ['synthetic-1', 7, undefined],
   ])
