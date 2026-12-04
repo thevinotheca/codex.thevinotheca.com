@@ -6,17 +6,15 @@ import {
   collectionOf,
   ENTRIES,
   meanOf,
-  noticeOf,
-  WIDTH,
   worldsOf,
   type Collection,
   type Count,
   type Mean,
 } from '../src/collection/views.ts'
 
-// The Collection's notices and arithmetic, over entries built in memory and
-// the carried classifications as they stand. Nothing here is written through
-// the seam or placed in any store, and nothing here draws a chart.
+// The Collection's threshold and arithmetic, over entries built in memory
+// and the carried classifications as they stand. Nothing here is written
+// through the seam or placed in any store, and nothing here draws a chart.
 
 const WORLDS = worldsOf(
   JSON.parse(readFileSync(new URL('../src/reference/region-classifications.json', import.meta.url), 'utf8')),
@@ -43,10 +41,14 @@ function assertCountCloses(count: Count, wines: number, what: string) {
   assert.equal(sum(count.bars) + count.unnamed, wines, what)
 }
 
-// A mean closes when its drawn bars, its categories of one and its unnamed
-// make the wines.
+// A mean closes when its drawn bars and its unnamed make the wines.
 function assertMeanCloses(mean: Mean, wines: number, what: string) {
-  assert.equal(sum(mean.bars) + mean.single.length + mean.unnamed, wines, what)
+  assert.equal(sum(mean.bars) + mean.unnamed, wines, what)
+}
+
+// Means are compared to a hand-worked fraction, not to the last place.
+function assertNear(actual: number, expected: number, what: string) {
+  assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} against ${expected}`)
 }
 
 function assertCloses(c: Collection) {
@@ -57,56 +59,45 @@ function assertCloses(c: Collection) {
   assertMeanCloses(c.byGrape, c.wines, 'byGrape')
 }
 
-test('the thresholds are the record\'s: 1100 wide and ten entries', () => {
-  assert.equal(WIDTH, 1100)
+test('the threshold is the record\'s: ten entries', () => {
   assert.equal(ENTRIES, 10)
 })
 
-test('below the width the width notice is selected, whatever the record holds', () => {
-  for (const entries of [0, 9, 10, 400]) {
-    assert.equal(noticeOf(WIDTH - 1, entries), 'width', `${entries} entries`)
-  }
+// One wine from Greece at 10.0, five from Italy at 9.5, and four with no
+// country at 6.0. The global mean is taken over all ten, the four unnamed
+// among them: (10 + 5 × 9.5 + 4 × 6) / 10 = 81.5 / 10 = 8.15. With m = 5:
+//   Greece  (1 × 10  + 5 × 8.15) / (1 + 5) = 50.75 / 6
+//   Italy   (5 × 9.5 + 5 × 8.15) / (5 + 5) = 88.25 / 10 = 8.825
+// Greece's raw mean stands above Italy's, and its adjusted mean below.
+const SHRUNK = [
+  entry({ country: 'Greece', rating: 10 }, 0),
+  ...[1, 2, 3, 4, 5].map((n) => entry({ country: 'Italy', rating: 9.5 }, n)),
+  ...[6, 7, 8, 9].map((n) => entry({ rating: 6 }, n)),
+]
+
+test('each mean is shrunk toward the global mean, the unnamed counted in it', () => {
+  const mean = meanOf(SHRUNK, 'country')
+  const [italy, greece] = mean.bars
+  assertNear(italy.mean, 8.825, 'Italy adjusted')
+  assertNear(greece.mean, 50.75 / 6, 'Greece adjusted')
+  assert.equal(mean.unnamed, 4)
+  assertMeanCloses(mean, 10, 'country')
 })
 
-test('at or above the width a sparse record selects the entry notice, and ten selects none', () => {
-  for (const width of [WIDTH, 1440]) {
-    assert.equal(noticeOf(width, 0), 'entries')
-    assert.equal(noticeOf(width, ENTRIES - 1), 'entries')
-    assert.equal(noticeOf(width, ENTRIES), undefined)
-  }
+test('a category of one wine is drawn', () => {
+  const mean = meanOf(SHRUNK, 'country')
+  assert.equal(mean.bars.find((b) => b.label === 'Greece')?.count, 1)
 })
 
-test('below both thresholds the width alone is stated', () => {
-  assert.equal(noticeOf(390, 3), 'width')
-  assert.equal(noticeOf(WIDTH - 1, ENTRIES - 1), 'width')
+test('the bars run by adjusted mean, highest first, not by raw mean', () => {
+  const mean = meanOf(SHRUNK, 'country')
+  assert.deepEqual(mean.bars.map((b) => b.label), ['Italy', 'Greece'])
+  assert.ok(mean.bars[1].raw > mean.bars[0].raw)
 })
 
-test('a mean over a category of one entry is stated and not drawn', () => {
-  const mean = meanOf([
-    entry({ country: 'Greece', rating: 9.5 }, 0),
-    entry({ country: 'Italy', rating: 8 }, 1),
-    entry({ country: 'Italy', rating: 9 }, 2),
-  ], 'country')
-  assert.deepEqual(mean.bars.map((b) => b.label), ['Italy'])
-  assert.deepEqual(mean.single, ['Greece'])
-  assertMeanCloses(mean, 3, 'country')
-})
-
-test('a mean over a category of two is drawn with its count, and is the plain mean', () => {
-  // Two wines at 6.0 and 7.0 against a grand mean far above them: a shrunk
-  // mean would be pulled toward it, the plain mean is 6.5.
-  const mean = meanOf([
-    entry({ grape: 'Gamay', rating: 6 }, 0),
-    entry({ grape: 'Gamay', rating: 7 }, 1),
-    entry({ grape: 'Nebbiolo', rating: 10 }, 2),
-    entry({ grape: 'Nebbiolo', rating: 10 }, 3),
-    entry({ grape: 'Nebbiolo', rating: 10 }, 4),
-  ], 'grape')
-  assert.deepEqual(mean.bars, [
-    { label: 'Nebbiolo', count: 3, mean: 10 },
-    { label: 'Gamay', count: 2, mean: 6.5 },
-  ])
-  assert.deepEqual(mean.single, [])
+test('each bar carries its raw mean and its count beside the adjusted', () => {
+  const mean = meanOf(SHRUNK, 'country')
+  assert.deepEqual(mean.bars.map((b) => [b.label, b.raw, b.count]), [['Italy', 9.5, 5], ['Greece', 10, 1]])
 })
 
 test('the arithmetic closes when entries carry no country and no grape', () => {
@@ -122,11 +113,15 @@ test('the arithmetic closes when entries carry no country and no grape', () => {
   assert.equal(c.wines, 7)
   assert.deepEqual(c.countries, { bars: [{ label: 'France', count: 3 }, { label: 'Italy', count: 1 }], unnamed: 3 })
   assert.deepEqual(c.grapes.unnamed, 3)
-  assert.deepEqual(c.byCountry.bars.map((b) => [b.label, b.count]), [['France', 3]])
-  assert.deepEqual(c.byCountry.single, ['Italy'])
+  assert.deepEqual(c.byCountry.bars.map((b) => [b.label, b.count]), [['France', 3], ['Italy', 1]])
   assert.equal(c.byCountry.unnamed, 3)
-  assert.deepEqual(c.byGrape.bars.map((b) => [b.label, b.count, b.mean]), [['Pinot Noir', 2, 9]])
-  assert.deepEqual(c.byGrape.single, ['Chardonnay', 'Riesling'])
+  // Chardonnay and Riesling hold one wine each at 8.0, so their adjusted
+  // means are equal and they fall to the count, then the name.
+  assert.deepEqual(c.byGrape.bars.map((b) => [b.label, b.count, b.raw]), [
+    ['Pinot Noir', 2, 9],
+    ['Chardonnay', 1, 8],
+    ['Riesling', 1, 8],
+  ])
   assert.equal(c.byGrape.unnamed, 3)
   assertCloses(c)
 })

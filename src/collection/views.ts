@@ -1,32 +1,24 @@
 import type { Entry } from '../entries/entry.ts'
 
 // The Collection, computed in memory over the loaded book: six counts and
-// two means. Entries are grouped on the stored value exactly, as Where you
-// have been groups them. An entry with no value for a grouping is not put in
-// a group of its own; it is counted in that view's unnamed line, so that the
-// groups and the unnamed make the wines.
+// two means. Entries are grouped on the stored value exactly. An entry with
+// no value for a grouping is not put in a group of its own; it is counted in
+// that view's unnamed line, so that the groups and the unnamed make the
+// wines.
 //
-// The two means are each category's own arithmetic mean, with its count; the
-// leaf's shrinkage is not carried. A category of fewer than two entries is
-// not drawn, and is named beneath the chart instead. The counts have no floor.
-
-// The Collection is drawn at this width and above, and not below it.
-export const WIDTH = 1100
+// The two means are shrunk, as the leaf's are, and every category is drawn,
+// a category of one wine with the rest. Each bar carries its adjusted mean,
+// its own arithmetic mean and its count. Neither the counts nor the means
+// have a floor.
 
 // The Collection opens at this many entries; it counts entries, not ratings.
+// The section's line names it in words; a change here changes that line too.
 export const ENTRIES = 10
 
-// The floor for a drawn mean.
-export const FLOOR = 2
-
-export type Notice = 'width' | 'entries'
-
-// Width before entry count, so a screen below both states the width alone.
-export function noticeOf(width: number, entries: number): Notice | undefined {
-  if (width < WIDTH) return 'width'
-  if (entries < ENTRIES) return 'entries'
-  return undefined
-}
+// The leaf's Bayesian shrinkage, carried under Position 162: each category's
+// mean is pulled toward the whole record's mean in proportion to how few
+// wines it holds, so a category of one does not outrank a category of twenty.
+const SHRINKAGE_M = 5
 
 export interface Bar {
   label: string
@@ -40,13 +32,14 @@ export interface Count {
 }
 
 export interface MeanBar extends Bar {
+  // The adjusted mean, which is drawn.
   mean: number
+  // The category's own arithmetic mean.
+  raw: number
 }
 
 export interface Mean {
   bars: MeanBar[]
-  // Categories holding fewer entries than the floor, by name.
-  single: string[]
   unnamed: number
 }
 
@@ -93,19 +86,21 @@ export function countOf(entries: Entry[], field: Field): Count {
   return { bars: bars.sort(byCount), unnamed }
 }
 
+const average = (entries: Entry[]) => entries.reduce((s, e) => s + e.rating, 0) / entries.length
+
+// The global mean is taken over every entry passed in, those with no value
+// for the grouping among them: they are named in no category, but they are
+// part of the record whose mean the categories are pulled toward. Highest
+// adjusted mean first.
 export function meanOf(entries: Entry[], field: 'country' | 'grape'): Mean {
   const { map, unnamed } = groups(entries, (e) => e[field])
-  const bars: MeanBar[] = []
-  const single: string[] = []
-  for (const [label, group] of map) {
-    if (group.length < FLOOR) single.push(label)
-    else bars.push({ label, count: group.length, mean: group.reduce((s, e) => s + e.rating, 0) / group.length })
-  }
-  return {
-    bars: bars.sort((a, b) => b.mean - a.mean || byCount(a, b)),
-    single: single.sort((a, b) => a.localeCompare(b)),
-    unnamed,
-  }
+  const globalMean = average(entries)
+  const bars: MeanBar[] = [...map].map(([label, group]) => {
+    const n = group.length
+    const raw = average(group)
+    return { label, count: n, mean: (n * raw + SHRINKAGE_M * globalMean) / (n + SHRINKAGE_M), raw }
+  })
+  return { bars: bars.sort((a, b) => b.mean - a.mean || byCount(a, b)), unnamed }
 }
 
 // Every rating present, highest first.

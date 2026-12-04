@@ -72,7 +72,7 @@ function Atlas() {
   return (
     <main className="atlas">
       <div className="atlas-map" ref={mapRef} />
-      <Link className="atlas-chip atlas-back" to="/where-you-have-been">‹ Where you have been</Link>
+      <Link className="atlas-chip atlas-back" to="/">‹ The Book</Link>
       {line && <p className="atlas-chip atlas-unplaced">{line}</p>}
     </main>
   )

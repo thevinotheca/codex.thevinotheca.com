@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import {
   ArcElement,
   BarController,
@@ -11,18 +10,16 @@ import {
   LinearScale,
   Tooltip,
   type ChartConfiguration,
-  type Plugin,
 } from 'chart.js'
-import { readBook } from '../book/read.ts'
+import type { Entry } from '../entries/index.ts'
 import { COLOUR_LABELS, colourOf, type Colour } from '../reference/grapes.ts'
 import classifications from '../reference/region-classifications.json'
-import { collectionOf, noticeOf, worldsOf, type Collection as Views, type Count, type Mean } from './views.ts'
+import { collectionOf, ENTRIES, worldsOf, type Collection as Views, type Count, type Mean } from './views.ts'
 
-// The Collection: the book's six counts and two means, drawn on a wide
-// screen only. Below the width it states the width and shows nothing else;
-// at or above it with too few entries it states that and shows nothing
-// else. It is an ordinary screen, with its back control in the header and
-// no action at the foot.
+// The Collection: the book's six counts and two means, drawn as a section of
+// the Book's page beneath the book, at every width. It is given the entries
+// the Book has read and does not read them again; below the entry threshold
+// it states the number it opens at and draws nothing else.
 //
 // The colour view reads each entry's stored colour. The grape view colours
 // each grape by the carried catalogue and the region view each region by the
@@ -35,13 +32,6 @@ const WORLDS = worldsOf(classifications)
 
 const wines = (n: number) => `${n} ${n === 1 ? 'wine' : 'wines'}`
 
-// The viewport's width, kept current.
-function subscribe(changed: () => void) {
-  window.addEventListener('resize', changed)
-  return () => window.removeEventListener('resize', changed)
-}
-const useWidth = () => useSyncExternalStore(subscribe, () => window.innerWidth)
-
 // The carried palette, read off the document so the canvas draws in it.
 function tones() {
   const css = getComputedStyle(document.documentElement)
@@ -51,8 +41,9 @@ function tones() {
     light: token('--wine-light'),
     neutral: token('--ink-faint'),
     ink: token('--ink-soft'),
+    deep: token('--ink'),
     muted: token('--ink-muted'),
-    rule: token('--border'),
+    rule: token('--rule-soft'),
     paper: token('--paper-raised'),
   }
 }
@@ -79,7 +70,7 @@ const TALL = (bars: number) => Math.max(240, bars * ROW + 40)
 type Config = ChartConfiguration<'bar' | 'doughnut'>
 
 function tooltip(t: ReturnType<typeof tones>) {
-  return { backgroundColor: t.ink, titleFont: SANS, bodyFont: SANS, padding: 10 }
+  return { backgroundColor: t.deep, titleFont: SANS, bodyFont: SANS, padding: 10 }
 }
 
 function columns(count: Count, colour: string, t: ReturnType<typeof tones>): Config {
@@ -125,25 +116,9 @@ function rows(count: Count, colours: string[] | string, t: ReturnType<typeof ton
   }
 }
 
-// Each mean's count, set at the end of its bar.
-function countsBeside(mean: Mean, t: ReturnType<typeof tones>): Plugin<'bar'> {
-  return {
-    id: 'countsBeside',
-    afterDatasetsDraw(chart) {
-      const { ctx } = chart
-      ctx.save()
-      ctx.font = `${MONO.size}px ${MONO.family}`
-      ctx.fillStyle = t.muted
-      ctx.textBaseline = 'middle'
-      chart.getDatasetMeta(0).data.forEach((bar, i) => {
-        ctx.fillText(wines(mean.bars[i].count), bar.x + 6, bar.y)
-      })
-      ctx.restore()
-    },
-  }
-}
-
-// Ratings run 0.0 to 10.0, and the axis is the whole of that range.
+// The adjusted means, on the leaf's axis: it suggests 9.0 to 10.0 rather
+// than fixing it, so a record whose ratings run lower still fits. The
+// tooltip gives the adjusted mean, then the raw mean with its count.
 function means(mean: Mean, colour: string, t: ReturnType<typeof tones>): Config {
   return {
     type: 'bar',
@@ -154,20 +129,29 @@ function means(mean: Mean, colour: string, t: ReturnType<typeof tones>): Config 
     options: {
       indexAxis: 'y',
       maintainAspectRatio: false,
-      layout: { padding: { right: 64 } },
       plugins: {
         legend: { display: false },
         tooltip: {
           ...tooltip(t),
-          callbacks: { label: (c) => `${mean.bars[c.dataIndex].mean.toFixed(2)} over ${wines(mean.bars[c.dataIndex].count)}` },
+          callbacks: {
+            label: (c) => [
+              `adjusted: ${mean.bars[c.dataIndex].mean.toFixed(2)}`,
+              `raw avg:  ${mean.bars[c.dataIndex].raw.toFixed(2)}  (n=${mean.bars[c.dataIndex].count})`,
+            ],
+          },
         },
       },
       scales: {
-        x: { grid: { color: t.rule }, min: 0, max: 10, ticks: { color: t.muted, font: MONO, callback: (v) => Number(v).toFixed(1) } },
+        x: {
+          grid: { color: t.rule },
+          beginAtZero: false,
+          suggestedMin: 9.0,
+          suggestedMax: 10,
+          ticks: { color: t.muted, font: MONO, callback: (v) => Number(v).toFixed(1) },
+        },
         y: { grid: { display: false }, ticks: { color: t.ink, font: LABEL, autoSkip: false } },
       },
     },
-    plugins: [countsBeside(mean, t) as Plugin<'bar' | 'doughnut'>],
   }
 }
 
@@ -244,7 +228,7 @@ function Canvas({ config, height }: { config: Config; height?: number }) {
 }
 
 function Card({ title, sub, tall, children, lines }: {
-  title: string
+  title: ReactNode
   sub?: ReactNode
   tall?: boolean
   children: ReactNode
@@ -252,7 +236,7 @@ function Card({ title, sub, tall, children, lines }: {
 }) {
   return (
     <section className={tall ? 'chart-card chart-card-tall' : 'chart-card'}>
-      <h2 className="chart-title">{title}</h2>
+      <h3 className="chart-title">{title}</h3>
       {sub && <p className="chart-sub">{sub}</p>}
       {children}
       {lines?.filter(Boolean).map((line) => <p key={line as string} className="chart-unnamed">{line}</p>)}
@@ -261,7 +245,6 @@ function Card({ title, sub, tall, children, lines }: {
 }
 
 const unnamed = (n: number, what: string) => n > 0 && `${wines(n)} with no ${what} recorded`
-const single = (names: string[]) => names.length > 0 && `From one wine each, and not drawn: ${names.join(', ')}`
 
 function Drawn({ views }: { views: Views }) {
   const c = useMemo(() => configsOf(views), [views])
@@ -271,15 +254,15 @@ function Drawn({ views }: { views: Views }) {
         <Card title="Rating distribution" sub="highest on the left, descending">
           <Canvas config={c.ratings} />
         </Card>
-        <Card title="By colour" sub="share of wines by colour" lines={[unnamed(views.colours.unnamed, 'colour')]}>
+        <Card title="By colour" sub="share of wines by style" lines={[unnamed(views.colours.unnamed, 'colour')]}>
           <Canvas config={c.colours} />
         </Card>
-        <Card title="Vintage distribution" sub="wines by harvest year">
+        <Card title="Vintage distribution" sub="tasted wines by harvest year">
           <Canvas config={c.vintages} />
         </Card>
       </div>
 
-      <Card title="All countries" sub="every country in the book, ordered by count" tall
+      <Card title="All countries" sub="every country in the codex, ordered by count" tall
         lines={[unnamed(views.countries.unnamed, 'country')]}>
         <Canvas config={c.countries} height={TALL(views.countries.bars.length)} />
       </Card>
@@ -294,53 +277,35 @@ function Drawn({ views }: { views: Views }) {
         <Canvas config={c.grapes} height={TALL(views.grapes.bars.length)} />
       </Card>
 
-      <Card title="Average rating by country" sub="each country's mean rating, with the wines it is drawn from" tall
-        lines={[single(views.byCountry.single), unnamed(views.byCountry.unnamed, 'country')]}>
+      <Card title={<>Average rating by country <span className="chart-title-note">— shrinkage-adjusted</span></>} tall
+        sub={<>Bayesian-shrunk mean (m=5) to reduce small-sample bias — <span className="hint-pointer">hover a bar for the raw score</span><span className="hint-touch">tap a bar for the raw score</span></>}
+        lines={[unnamed(views.byCountry.unnamed, 'country')]}>
         <Canvas config={c.byCountry} height={TALL(views.byCountry.bars.length)} />
       </Card>
 
-      <Card title="Average rating by grape / category" sub="each grape's mean rating, with the wines it is drawn from" tall
-        lines={[single(views.byGrape.single), unnamed(views.byGrape.unnamed, 'grape')]}>
+      <Card title={<>Average rating by grape / category <span className="chart-title-note">— shrinkage-adjusted</span></>} tall
+        sub="Bayesian-shrunk mean (m=5) — small-n categories get pulled toward the global mean"
+        lines={[unnamed(views.byGrape.unnamed, 'grape')]}>
         <Canvas config={c.byGrape} height={TALL(views.byGrape.bars.length)} />
       </Card>
     </>
   )
 }
 
-function Collection() {
-  const width = useWidth()
-  const [views, setViews] = useState<Views>()
-  const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    let live = true
-    readBook().then(
-      (read) => live && setViews(collectionOf(read)),
-      () => live && setFailed(true),
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-
-  // The width is known before the book is read, and is stated at once.
-  const notice = noticeOf(width, views?.wines ?? Infinity)
-
+export default function CollectionSection({ entries }: { entries: Entry[] }) {
+  const views = useMemo(
+    () => (entries.length >= ENTRIES ? collectionOf(entries) : undefined),
+    [entries],
+  )
   return (
-    <main className={notice ? 'screen' : 'screen screen-wide'}>
-      <header className="screen-header">
-        <Link className="back" to="/">‹ The Book</Link>
-        <h1 className="screen-title">The Collection</h1>
-      </header>
-
-      {notice === 'width' && <p className="book-line">The Collection is drawn on a wider screen.</p>}
-      {notice !== 'width' && failed && <p className="book-line">The book could not be opened.</p>}
-      {notice === 'entries' && (
-        <p className="book-line">The Collection opens once there is enough to say something.</p>
+    <section className="section">
+      <div className="section-head">
+        <h2>The <em>collection</em></h2>
+        <div className="section-sub">— ratings, origins, and patterns</div>
+      </div>
+      {views ? <Drawn views={views} /> : (
+        <p className="book-line">The Collection opens at ten wines.</p>
       )}
-      {!notice && views && <Drawn views={views} />}
-    </main>
+    </section>
   )
 }
-
-export default Collection

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link } from 'react-router'
 import { synchroniser, useSync } from '../backend/runtime.ts'
 import type { Entry } from '../entries/index.ts'
 import { COLOUR_LABELS, colourOf, type Colour } from '../reference/grapes.ts'
@@ -19,21 +19,14 @@ import {
   type SortField,
 } from './filter.ts'
 import { readBook } from './read.ts'
+import CollectionSection from '../collection/Collection.tsx'
 
 // The Book: every entry in the codex, read whole before it is filtered and
 // ordered; the panel works over the whole of it. Laid out as the published
 // leaf lays out its page: the masthead, the stats row, then the book under
 // its section head — the filters standing open, the results line, and the
-// list under its sort row — and the footer last.
-
-// A region tapped at Where you have been arrives with the country it sat
-// under, and the Book opens with those two controls set.
-function arrived(state: unknown): Filters {
-  const place = state as { country?: unknown; region?: unknown } | null
-  return typeof place?.country === 'string' && typeof place.region === 'string'
-    ? { ...NO_FILTERS, country: place.country, region: place.region }
-    : NO_FILTERS
-}
+// list under its sort row — then the collection under its own, and the
+// footer last.
 
 // A row as a record: producer, then the wine, then vintage, region and
 // country on one line, then the grape with its colour. The rating stands at
@@ -359,8 +352,7 @@ function Book() {
   const sync = useSync()
   const [entries, setEntries] = useState<Entry[]>()
   const [failed, setFailed] = useState(false)
-  const location = useLocation()
-  const [filters, setFilters] = useState(() => arrived(location.state))
+  const [filters, setFilters] = useState(NO_FILTERS)
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT)
   const [generation, setGeneration] = useState(0)
 
@@ -471,13 +463,12 @@ function Book() {
         </section>
       )}
 
+      {/* The Collection draws over every entry, never the filtered list
+          (Position 163), and only on a record that has been read. */}
+      {entries && <CollectionSection entries={entries} />}
+
       <ul className="screen-links">
-        {entries && entries.length > 0 && (
-          <li><Link to="/where-you-have-been">Where you have been</Link></li>
-        )}
-        {/* Offered at every width and on any record; the screen states
-            what it cannot yet draw. */}
-        <li><Link to="/collection">The Collection</Link></li>
+        <li><Link to="/atlas">The Atlas</Link></li>
         <li><Link to="/account">Account</Link></li>
       </ul>
 

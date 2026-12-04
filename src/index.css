@@ -369,8 +369,11 @@ main.screen {
   color: var(--ink-soft);
 }
 
+.hint-touch { display: none; }
+
 @media (hover: none) and (pointer: coarse) {
   .hint-pointer { display: none; }
+  .hint-touch { display: inline; }
 }
 
 /* A row as a record, at 700 and below: producer, the wine, then vintage,
@@ -1150,112 +1153,6 @@ label.action {
   pointer-events: none;
 }
 
-/* Where you have been. The three totals across the top; each country under
-   its name with its count, its regions beneath, each region a tap into the
-   Book. What is counted and not placed is set quietly and is not a tap. */
-
-.places-totals {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 16px 0 8px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.places-total {
-  display: flex;
-  flex-direction: column-reverse;
-}
-
-.places-total dt {
-  font-size: 13px;
-  color: var(--ink-muted);
-}
-
-.places-total dd {
-  margin: 0;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 28px;
-  line-height: 1.2;
-  color: var(--wine);
-}
-
-.places {
-  list-style: none;
-  margin: 0 0 24px;
-  padding: 0;
-}
-
-.place {
-  margin-top: 24px;
-}
-
-.place-country {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 16px;
-  align-items: baseline;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
-  overflow-wrap: anywhere;
-}
-
-.place-name {
-  margin: 0;
-  font-family: var(--serif);
-  font-weight: 500;
-  font-size: 24px;
-  line-height: 1.2;
-  color: var(--ink);
-}
-
-.place-count {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 16px;
-  color: var(--wine);
-}
-
-.place-regions {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.place-regions li {
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-}
-
-.place-region {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 16px;
-  align-items: center;
-  min-height: 44px;
-  padding: 6px 0;
-  box-sizing: border-box;
-  font-family: var(--serif);
-  font-size: 19px;
-  line-height: 1.25;
-  color: var(--ink);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.place-region:active {
-  background: var(--paper-deep);
-}
-
-.place-unplaced {
-  margin: 0;
-  padding: 10px 0;
-  font-size: 14px;
-  color: var(--ink-muted);
-}
-
 /* The Atlas: the map edge to edge inside the safe-area insets, and its
    chrome floating over the tiles on paper of its own, so that it reads over
    land, settlement and water alike. */
@@ -1325,19 +1222,20 @@ main.atlas {
 .pin-rosé { fill: #e59a94; }
 .pin-none { fill: var(--ink-faint); }
 
-/* The Collection, drawn at 1100 and above only: three small views in a
-   row, then the five tall ones each across the width. What a view counts
-   and does not draw is set quietly beneath it. */
-
-main.screen-wide {
-  max-width: 1440px;
-}
+/* The Collection, a section of the Book's page: three small views, in a
+   row above 1100 and one above another below it, then the five tall ones
+   each across the width. What a view counts and does not draw is set
+   quietly beneath it. */
 
 .chart-hero {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 24px;
-  margin: 16px 0 24px;
+  margin: 0 0 24px;
+}
+
+@media (min-width: 1101px) {
+  .chart-hero { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 .chart-card {
@@ -1355,9 +1253,16 @@ main.screen-wide {
   margin: 0 0 2px;
   font-family: var(--serif);
   font-weight: 500;
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1.25;
   color: var(--ink);
+}
+
+.chart-title-note {
+  font-size: 12px;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--ink-faint);
 }
 
 .chart-sub {
