@@ -332,7 +332,7 @@ function Attach({ count }: { count: number }) {
   return (
     <div className="sync-attach">
       <p className="entry-confirm">
-        This device holds {count} {one ? 'entry' : 'entries'} not yet in your account.
+        This device holds {count} {one ? 'wine' : 'wines'} not yet in your account.
         Add {one ? 'it' : 'them'} to your account?
       </p>
       <div className="action-pair">
@@ -350,8 +350,8 @@ function Attach({ count }: { count: number }) {
 // One line for the whole Book while a synchronisation runs or after one has
 // failed; nothing when it is done.
 const SYNC_LINES = {
-  syncing: 'Synchronising. Every entry is safe on this device.',
-  failed: 'Not synchronised. Every entry is safe on this device and will be sent again.',
+  syncing: 'Synchronising. Every wine is safe on this device.',
+  failed: 'Not synchronised. Every wine is safe on this device and will be sent again.',
 }
 
 function Book() {

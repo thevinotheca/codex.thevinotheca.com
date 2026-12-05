@@ -39,7 +39,7 @@ export function exportFileName(now = new Date()): string {
 // The file must hold an array; each element is judged by the seam.
 export function parseExport(text: string): unknown[] {
   const parsed: unknown = JSON.parse(text)
-  if (!Array.isArray(parsed)) throw new Error('The file does not hold a list of entries.')
+  if (!Array.isArray(parsed)) throw new Error('The file does not hold a list of wines.')
   return parsed
 }
 

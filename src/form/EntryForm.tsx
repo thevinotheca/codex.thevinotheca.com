@@ -237,7 +237,7 @@ function FormScreen({ title, back, children }: {
 
 export function NewEntry() {
   return (
-    <FormScreen title="New entry" back={{ to: '/', label: 'The Book' }}>
+    <FormScreen title="Add wine" back={{ to: '/', label: 'The Book' }}>
       <EntryForm />
     </FormScreen>
   )
@@ -259,8 +259,8 @@ export function EditEntry() {
   }, [id])
 
   return (
-    <FormScreen title="Edit entry" back={{ to: `/?wine=${id}`, label: 'The Book' }}>
-      {entry === null && <p className="book-line">This entry could not be found.</p>}
+    <FormScreen title="Edit wine" back={{ to: `/?wine=${id}`, label: 'The Book' }}>
+      {entry === null && <p className="book-line">This wine could not be found.</p>}
       {entry && <EntryForm entry={entry} />}
     </FormScreen>
   )
