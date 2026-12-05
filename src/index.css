@@ -970,49 +970,6 @@ button.action:disabled {
   background: var(--wine-dark);
 }
 
-/* The Entry screen. Each recorded field under its label, the wine set as
-   the Book's row sets it. */
-
-.entry {
-  margin: 8px 0 40px;
-}
-
-.entry-field {
-  padding: 12px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-  overflow-wrap: anywhere;
-}
-
-.entry dd {
-  margin: 2px 0 0;
-  font-size: 17px;
-  color: var(--ink);
-}
-
-.entry-producer {
-  font-family: var(--serif);
-  font-weight: 500;
-  font-size: 22px;
-  line-height: 1.2;
-}
-
-.entry-wine {
-  font-family: var(--serif);
-  font-size: 20px;
-  line-height: 1.3;
-  color: var(--ink-soft);
-}
-
-.entry-mono {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.entry-rating {
-  font-size: 18px;
-  color: var(--wine);
-}
-
 .entry-confirm {
   font-family: var(--serif);
   font-size: 20px;
@@ -1312,6 +1269,89 @@ main.atlas {
   height: 8px;
   border-radius: 50%;
   margin-right: 4px;
+}
+
+/* A wine over the Book: the popup's rules in a native dialog, on the popup
+   wrapper's own radius, paper, rule and shadow, and the popup content's
+   line height. It centres inside the
+   safe-area insets with 16px to spare on every side, and scrolls past that.
+   The close control stands at the top right, absolutely, and the first line
+   of the panel stops short of it. The controls sit directly beneath the
+   body on its side and bottom padding. */
+
+.wine-modal {
+  box-sizing: border-box;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  width: min(440px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: var(--ink);
+  line-height: 1.45;
+  border-radius: 2px;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+/* The wash over the Book: dark enough to set the page back behind the
+   panel, light enough that the list stays readable through it. */
+.wine-modal::backdrop {
+  background: rgb(31 26 22 / 0.4);
+}
+
+.wine-modal-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink-faint);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wine-modal-close:active {
+  color: var(--wine);
+}
+
+.wine-modal .popup > :first-child {
+  padding-right: 26px;
+}
+
+/* The producer is the dialog's heading; its own margin is the popup's. */
+.wine-modal .popup-producer {
+  margin-top: 0;
+}
+
+.wine-modal .entry-unsynced {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+.wine-modal .entry-confirm {
+  margin-bottom: 0;
+}
+
+.wine-modal-controls {
+  padding: 0 18px 14px;
+}
+
+/* Show on the Atlas, the full width above the pair at the pair's own gap. */
+.wine-modal-atlas {
+  margin-bottom: 12px;
 }
 
 /* A cluster: its size in --n, set where it is drawn; everything else

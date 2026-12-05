@@ -57,6 +57,12 @@ export function offsetOf(id: string): [number, number] {
   return [(a - 0.5) * SPREAD, (b - 0.5) * SPREAD]
 }
 
+// Where an entry stands, or undefined where its region does not resolve.
+// The one test of whether a wine is placed, for the Atlas and the Book alike.
+export function placeOf(entry: Entry, lookup: Lookup): Place | undefined {
+  return entry.region === undefined ? undefined : lookup.get(entry.region)
+}
+
 export function atlasOf(
   entries: Entry[],
   lookup: Lookup,
@@ -64,7 +70,7 @@ export function atlasOf(
 ): AtlasData {
   const pins: Pin[] = []
   for (const e of entries) {
-    const place = e.region === undefined ? undefined : lookup.get(e.region)
+    const place = placeOf(e, lookup)
     if (!place) continue
     const [dLat, dLng] = offsetOf(e.id)
     pins.push({

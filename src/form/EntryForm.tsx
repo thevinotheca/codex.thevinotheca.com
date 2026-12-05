@@ -121,7 +121,7 @@ function EntryForm({ entry }: { entry?: Entry }) {
     try {
       if (entry) {
         await entryStore.updateEntry(id, fields)
-        navigate(`/entries/${id}`)
+        navigate(`/?wine=${id}`)
       } else {
         await entryStore.createEntry(CODEX, { ...withoutAbsent(fields), id })
         navigate('/')
@@ -259,7 +259,7 @@ export function EditEntry() {
   }, [id])
 
   return (
-    <FormScreen title="Edit entry" back={{ to: `/entries/${id}`, label: 'Entry' }}>
+    <FormScreen title="Edit entry" back={{ to: `/?wine=${id}`, label: 'The Book' }}>
       {entry === null && <p className="book-line">This entry could not be found.</p>}
       {entry && <EntryForm entry={entry} />}
     </FormScreen>

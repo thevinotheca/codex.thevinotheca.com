@@ -1,8 +1,7 @@
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useParams } from 'react-router'
 import Account from './account/Account.tsx'
 import Atlas from './atlas/Atlas.tsx'
 import Book from './book/Book.tsx'
-import EntryScreen from './entry/Entry.tsx'
 import { EditEntry, NewEntry } from './form/EntryForm.tsx'
 import Shell from './session/Shell.tsx'
 
@@ -18,6 +17,14 @@ import Shell from './session/Shell.tsx'
 // the gate's own screen, so it returns to no route of its own: the gate lets
 // the session through to whichever route was asked for.
 
+// The retired Entry screen's address, kept by bookmarks and history, opens
+// the wine's panel on the Book in its place. It draws nothing of its own and
+// replaces itself, so the dead address does not stay behind.
+function EntryAddress() {
+  const { id = '' } = useParams()
+  return <Navigate to={`/?wine=${id}`} replace />
+}
+
 function App() {
   return (
     <Shell>
@@ -26,7 +33,7 @@ function App() {
         <Route path="/account" element={<Account />} />
         <Route path="/atlas" element={<Atlas />} />
         <Route path="/entries/new" element={<NewEntry />} />
-        <Route path="/entries/:id" element={<EntryScreen />} />
+        <Route path="/entries/:id" element={<EntryAddress />} />
         <Route path="/entries/:id/edit" element={<EditEntry />} />
       </Routes>
     </Shell>

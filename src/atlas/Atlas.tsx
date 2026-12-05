@@ -6,9 +6,8 @@ import 'leaflet/dist/leaflet.css'
 import 'leaflet.markercluster/dist/MarkerCluster.css'
 import { readBook } from '../book/read.ts'
 import { colourOf } from '../reference/grapes.ts'
-import regions from '../reference/regions.json'
-import additions from '../reference/regions.additions.json'
-import { atlasOf, lookupOf, unplacedLine, type AtlasData, type Pin } from './pins.ts'
+import { LOOKUP } from './lookup.ts'
+import { atlasOf, unplacedLine, type AtlasData, type Pin } from './pins.ts'
 
 // The Atlas: the whole book on a map, edge to edge inside the safe-area
 // insets, with the back control and the unplaced line floating over the
@@ -19,8 +18,6 @@ import { atlasOf, lookupOf, unplacedLine, type AtlasData, type Pin } from './pin
 // The basemap is CARTO's Positron raster tiles, served under a
 // non-commercial key; self-hosted Protomaps on R2 is the destination, and
 // the entity is its trigger. The tiles are the screen's only outbound flow.
-
-const LOOKUP = lookupOf(regions, additions)
 
 const TILES =
   'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_3ht4_1_da31ec5ffb0f8d25a53567d6'

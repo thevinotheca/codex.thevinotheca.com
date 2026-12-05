@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { synchroniser, useSync } from '../backend/runtime.ts'
 import type { Entry } from '../entries/index.ts'
 import { COLOUR_LABELS, colourOf, type Colour } from '../reference/grapes.ts'
@@ -20,6 +20,12 @@ import {
 } from './filter.ts'
 import { readBook } from './read.ts'
 import CollectionSection from '../collection/Collection.tsx'
+import WineModal from './WineModal.tsx'
+
+// A row opens its wine at /?wine=<id>, marking the history entry it pushes
+// as opened from the Book. The mark is held on the entry itself, so it
+// survives a reload of the tab and is absent from a link arrived at.
+const FROM_BOOK = { fromBook: true }
 
 // The Book: every entry in the codex, read whole before it is filtered and
 // ordered; the panel works over the whole of it. Laid out as the published
@@ -38,7 +44,7 @@ function Row({ entry, unsynced }: { entry: Entry; unsynced: boolean }) {
   const last = unsynced ? 'sync' : entry.grape ? 'grape' : 'place'
   return (
     <li>
-      <Link className="row" to={`/entries/${entry.id}`}>
+      <Link className="row" to={`/?wine=${entry.id}`} state={FROM_BOOK}>
         <span className="row-producer">{entry.producer}</span>
         <span className="row-wine">{entry.wine}</span>
         <span className={last === 'place' ? 'row-place row-last' : 'row-place'}>
@@ -355,6 +361,9 @@ function Book() {
   const [filters, setFilters] = useState(NO_FILTERS)
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT)
   const [generation, setGeneration] = useState(0)
+  // Advanced after a delete through the panel: the Book stays mounted
+  // beneath it, so nothing else would read the record again.
+  const [reads, setReads] = useState(0)
 
   useEffect(() => {
     let live = true
@@ -365,7 +374,23 @@ function Book() {
     return () => {
       live = false
     }
-  }, [sync.revision])
+  }, [sync.revision, reads])
+
+  // The wine the address names, if the record holds it; otherwise nothing
+  // is drawn, as though the address named none.
+  const [search] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const wineId = search.get('wine')
+  const wine = wineId === null ? undefined : entries?.find((e) => e.id === wineId)
+
+  // Closing returns the address to /. Opened from a row, that is the entry
+  // behind, and closing steps back to it; arrived at directly, there is
+  // nothing of the Book behind, and the address is replaced.
+  function closeWine() {
+    if ((location.state as typeof FROM_BOOK | null)?.fromBook) navigate(-1)
+    else navigate('/', { replace: true })
+  }
 
   const options = useMemo(() => optionsOf(entries ?? [], filters.country), [entries, filters.country])
 
@@ -482,6 +507,19 @@ function Book() {
       <nav className="book-actions">
         <Link className="action book-add" to="/entries/new">Add</Link>
       </nav>
+
+      {wine && (
+        <WineModal
+          key={wine.id}
+          entry={wine}
+          unsynced={sync.pending?.has(wine.id) ?? false}
+          onClose={closeWine}
+          onDeleted={() => {
+            setReads((n) => n + 1)
+            closeWine()
+          }}
+        />
+      )}
     </main>
   )
 }
