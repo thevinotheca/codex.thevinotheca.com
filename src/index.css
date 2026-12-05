@@ -153,6 +153,32 @@ main.screen {
   color: var(--wine);
 }
 
+/* The masthead's links, below the title row and above the rule: Add wine,
+   The Atlas, then Account, in the subtitle's small uppercase and the link colour, each
+   a 44px target. The two stand apart at the title row's own gap. */
+.book-masthead-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
+.book-masthead-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--wine);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.book-masthead-links a:active {
+  color: var(--wine-dark);
+}
+
 @media (max-width: 700px) {
   .book-masthead-title { font-size: 38px; }
   .book-title-row { flex-direction: column; align-items: flex-start; }
@@ -844,26 +870,9 @@ main.screen {
   color: var(--wine-dark);
 }
 
-/* The Book's Add: a compact control floating at the foot of the screen,
-   clear of the safe area on the bottom and the right. The screen keeps
-   room below its last line, so that at the end of the list nothing lies
-   beneath it. */
-
-.book-actions {
-  position: fixed;
-  z-index: 3;
-  right: calc(env(safe-area-inset-right) + 16px);
-  bottom: calc(env(safe-area-inset-bottom) + 16px);
-}
-
-.book-add {
-  min-width: 96px;
-  padding: 0 24px;
-  box-shadow: 0 2px 10px rgba(31, 26, 22, 0.25);
-}
-
 /* The Book's masthead supplies its own top padding. Below the last line the
-   Book keeps 40px more than another screen, for the Add. */
+   Book keeps 40px more than another screen: trailing room after the footer,
+   so the page does not end hard against the bottom of the screen. */
 main.screen.screen-book {
   padding-top: env(safe-area-inset-top);
   padding-bottom: calc(env(safe-area-inset-bottom) + 40px + 40px);

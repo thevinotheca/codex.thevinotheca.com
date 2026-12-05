@@ -424,6 +424,14 @@ function Book() {
             <div className="author">Jure Skarabot · New York</div>
           </div>
         </div>
+        {/* Add wine, then the Atlas and Account, moved up from the foot: the
+            Atlas is reachable no other way (Positions 186 and 187). Add is
+            here alone; nothing floats over the Book. */}
+        <nav className="book-masthead-links">
+          <Link to="/entries/new">Add wine</Link>
+          <Link to="/atlas">The Atlas</Link>
+          <Link to="/account">Account</Link>
+        </nav>
       </header>
 
       {sync.phase !== 'idle' && <p className="sync-line" role="status">{SYNC_LINES[sync.phase]}</p>}
@@ -492,21 +500,10 @@ function Book() {
           (Position 163), and only on a record that has been read. */}
       {entries && <CollectionSection entries={entries} />}
 
-      <ul className="screen-links">
-        <li><Link to="/atlas">The Atlas</Link></li>
-        <li><Link to="/account">Account</Link></li>
-      </ul>
-
       <footer className="page-footer">
         <div className="footer-motto">❧ <em>in vino, cognitio</em> ❧</div>
         <div className="footer-copyright">© Jure Skarabot · MMXXVI</div>
       </footer>
-
-      {/* Add floats at the foot of the screen, compact, clear of the
-          safe area; the screen keeps room below its last line for it. */}
-      <nav className="book-actions">
-        <Link className="action book-add" to="/entries/new">Add</Link>
-      </nav>
 
       {wine && (
         <WineModal
