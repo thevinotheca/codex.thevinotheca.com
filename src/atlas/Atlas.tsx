@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { circleMarker, divIcon, latLngBounds, map as leafletMap, markerClusterGroup, tileLayer } from 'leaflet'
+import { Link, useSearchParams } from 'react-router'
+import {
+  circleMarker,
+  divIcon,
+  latLngBounds,
+  map as leafletMap,
+  markerClusterGroup,
+  tileLayer,
+  type CircleMarker,
+} from 'leaflet'
 import 'leaflet.markercluster'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet.markercluster/dist/MarkerCluster.css'
@@ -14,6 +22,9 @@ import { atlasOf, unplacedLine, type AtlasData, type Pin } from './pins.ts'
 // tiles. A pin is sized by rating and coloured by the wine's colour, from
 // the grape. The view fits the pins; one pin opens at a regional radius
 // rather than at the street, and none opens at the named default view.
+// A wine named in the address, ?wine=<id>, opens instead on its own place,
+// and from there its cluster opens and its popup with it. A wine with no
+// pin, or an id naming none, opens on the fit as before.
 //
 // The basemap is CARTO's Positron raster tiles, served under a
 // non-commercial key; self-hosted Protomaps on R2 is the destination, and
@@ -69,6 +80,8 @@ function Atlas() {
   const [atlas, setAtlas] = useState<AtlasData>()
   const [failed, setFailed] = useState(false)
   const mapRef = useRef<HTMLDivElement>(null)
+  const [search] = useSearchParams()
+  const target = search.get('wine')
 
   useEffect(() => {
     let live = true
@@ -100,23 +113,35 @@ function Atlas() {
       },
     })
     view.addLayer(cluster)
+    const markers = new Map<string, CircleMarker>()
     for (const pin of atlas.pins) {
-      circleMarker([pin.lat, pin.lng], {
+      const marker = circleMarker([pin.lat, pin.lng], {
         radius: radius(pin.entry.rating),
         className: `pin pin-${pin.colour ?? 'none'}`,
       })
         .bindPopup(popupOf(pin), { className: 'wine-popup' })
         .addTo(cluster)
+      markers.set(pin.entry.id, marker)
     }
-    if (atlas.pins.length === 0) view.setView(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom)
+    // A wine with a pin opens on its own place, unanimated, so the whole
+    // record is never drawn first; zoomToShowLayer then goes the rest of the
+    // way. It needs a view already set, since it reads the map's zoom and the
+    // cluster joins the map only when there is one.
+    let live = true
+    const marker = target === null ? undefined : markers.get(target)
+    if (marker) {
+      view.setView(marker.getLatLng(), PLACE_ZOOM, { animate: false })
+      cluster.zoomToShowLayer(marker, () => live && marker.openPopup())
+    } else if (atlas.pins.length === 0) view.setView(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom)
     else {
       const bounds = latLngBounds(atlas.pins.map((p) => [p.lat, p.lng]))
       view.fitBounds(bounds, { padding: [48, 48], maxZoom: PLACE_ZOOM })
     }
     return () => {
+      live = false
       view.remove()
     }
-  }, [atlas])
+  }, [atlas, target])
 
   const line = failed ? 'The book could not be opened.' : atlas && unplacedLine(atlas)
 
