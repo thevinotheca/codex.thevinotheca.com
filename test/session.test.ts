@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { decide } from '../src/session/gate.ts'
-import { SIGN_IN_MESSAGES, stateOfRequest, stateOfVerification } from '../src/session/states.ts'
+import { SIGN_IN_MESSAGES, stateOfRequest, stateOfSession, stateOfVerification } from '../src/session/states.ts'
 
 // The sign-in selection and the gate's decision, called apart from the
 // screen that draws them and the routing that acts on them. Nothing here
@@ -90,4 +90,13 @@ test('the gate holds an unknown session, answers an absent one, and passes a pre
   assert.equal(decide('unknown'), 'hold')
   assert.equal(decide('absent'), 'sign-in')
   assert.equal(decide('present'), 'through')
+})
+
+test('a session carries the account\'s identifier as well as its address; no session carries neither', () => {
+  assert.deepEqual(stateOfSession({ user: { id: 'a1b2', email: 'member@example.com' } }), {
+    status: 'present',
+    id: 'a1b2',
+    email: 'member@example.com',
+  })
+  assert.deepEqual(stateOfSession(null), { status: 'absent' })
 })

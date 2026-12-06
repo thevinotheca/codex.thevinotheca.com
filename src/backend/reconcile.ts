@@ -1,5 +1,4 @@
 import { CODEX, type Codex, type Entry } from '../entries/index.ts'
-import type { Consent } from './consent.ts'
 import { pull, push, type Backend, type Pending } from './sync.ts'
 
 // The reconciler: one synchronisation is a pull of the whole record, a
@@ -9,8 +8,8 @@ import { pull, push, type Backend, type Pending } from './sync.ts'
 // the device's updatedAt, strictly: greater wins, equal leaves the existing
 // record alone, on either side. Tombstones travel as ordinary records.
 //
-// No push leaves this origin until the member has said that the entries it
-// held are to be added to the account. The pull is not held back.
+// The device's database holds one account's record and no other's, so every
+// synchronisation pushes: there is nothing to ask first.
 
 export interface Device {
   readRecords(codex: Codex): Promise<Entry[]>
@@ -50,9 +49,8 @@ export interface SyncState {
   // Absent until a pull has succeeded in this session: without one there is
   // nothing to compare against.
   pending?: ReadonlySet<string>
-  // Set while the member's answer is awaited; the number of entries found.
-  question?: { count: number }
-  // Advances whenever the server's records are written onto the device.
+  // Advances whenever the server's records are written onto the device, and
+  // whenever the device's store is pointed at another database.
   revision: number
 }
 
@@ -66,12 +64,10 @@ export class Synchroniser {
   private readonly listeners = new Set<() => void>()
   private readonly client: Backend
   private readonly device: Device
-  private readonly consent: Consent
 
-  constructor(client: Backend, device: Device, consent: Consent) {
+  constructor(client: Backend, device: Device) {
     this.client = client
     this.device = device
-    this.consent = consent
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -86,19 +82,27 @@ export class Synchroniser {
     for (const listener of this.listeners) listener()
   }
 
-  // A session appearing starts a synchronisation; one ending forgets what
-  // was read and any decline, so the question returns at the next sign-in.
-  sessionChanged(present: boolean): Promise<void> {
+  // A session appearing starts a synchronisation. One ending lets the
+  // synchronisation already running finish, starts no other, and forgets
+  // what was read; it resolves only once nothing is running, so the device's
+  // store can then be pointed elsewhere without a run writing into it.
+  async sessionChanged(present: boolean): Promise<void> {
     if (!present) {
       this.session = false
+      await this.running
       this.remote = undefined
-      this.consent.clearDecline()
-      this.set({ phase: 'idle', pending: undefined, question: undefined })
-      return Promise.resolve()
+      this.set({ phase: 'idle', pending: undefined })
+      return
     }
-    if (this.session) return Promise.resolve()
+    if (this.session) return
     this.session = true
     return this.request()
+  }
+
+  // The device's store has been pointed at another database: whatever was
+  // read from the one it left is stale.
+  deviceChanged(): void {
+    this.set({ revision: this.state.revision + 1 })
   }
 
   // Runs a synchronisation, or one more after the one running. Never rejects.
@@ -112,17 +116,6 @@ export class Synchroniser {
       this.running = undefined
     })
     return this.running
-  }
-
-  confirm(): Promise<void> {
-    this.consent.set('confirmed')
-    this.set({ question: undefined })
-    return this.request()
-  }
-
-  decline(): void {
-    this.consent.set('declined')
-    this.set({ question: undefined })
   }
 
   private async loop(): Promise<void> {
@@ -149,18 +142,16 @@ export class Synchroniser {
       const work = plan(local, remote)
       this.applied(await this.device.applyRecords(work.apply))
 
-      if (this.mayPush(local)) {
-        const { superseded } = await push(this.client, work)
-        for (const e of [...work.insert, ...work.update]) {
-          if (!superseded.includes(e.id)) this.remote?.set(e.id, e.updatedAt)
-        }
-        // The server already held this write or a later one; take what it
-        // holds, which the strict comparison keeps from an equal record.
-        if (superseded.length > 0) {
-          const after = await pull(this.client)
-          this.snapshot(after)
-          this.applied(await this.device.applyRecords(after))
-        }
+      const { superseded } = await push(this.client, work)
+      for (const e of [...work.insert, ...work.update]) {
+        if (!superseded.includes(e.id)) this.remote?.set(e.id, e.updatedAt)
+      }
+      // The server already held this write or a later one; take what it
+      // holds, which the strict comparison keeps from an equal record.
+      if (superseded.length > 0) {
+        const after = await pull(this.client)
+        this.snapshot(after)
+        this.applied(await this.device.applyRecords(after))
       }
       this.set({ phase: 'idle', pending: await this.pendingNow() })
     } catch {
@@ -172,20 +163,6 @@ export class Synchroniser {
       }
       this.set({ phase: 'failed', pending })
     }
-  }
-
-  private mayPush(local: readonly Entry[]): boolean {
-    const answer = this.consent.get()
-    if (answer === 'confirmed') return true
-    if (answer === 'declined') return false
-    const count = local.filter((e) => e.deletedAt === undefined).length
-    if (count === 0) {
-      // Nothing here predates the account, so there is nothing to ask.
-      this.consent.set('confirmed')
-      return true
-    }
-    this.set({ question: { count } })
-    return false
   }
 
   private async pendingNow(): Promise<ReadonlySet<string> | undefined> {

@@ -12,7 +12,23 @@
 // alike. Only a failure with no answer at all is the same for every address,
 // and only that is told apart.
 
+import type { SessionStatus } from './gate.ts'
+
 export type SignInState = 'requested' | 'code-mismatch' | 'unavailable'
+
+// The session as the application holds it. The account's identifier keys
+// the device's copy of the record; the address is for display alone, since a
+// member can change it and anything keyed to it would be orphaned.
+export interface SessionState {
+  status: SessionStatus
+  id?: string
+  email?: string
+}
+
+// The provider's session, or its absence, as that state.
+export function stateOfSession(session: { user: { id: string; email?: string } } | null): SessionState {
+  return session ? { status: 'present', id: session.user.id, email: session.user.email } : { status: 'absent' }
+}
 
 export const SIGN_IN_MESSAGES: Record<SignInState, string> = {
   requested:

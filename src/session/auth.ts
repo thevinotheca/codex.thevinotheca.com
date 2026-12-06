@@ -1,6 +1,11 @@
 import { backend } from '../backend/client.ts'
-import type { SessionStatus } from './gate.ts'
-import { stateOfRequest, stateOfVerification, type SignInState } from './states.ts'
+import {
+  stateOfRequest,
+  stateOfSession,
+  stateOfVerification,
+  type SessionState,
+  type SignInState,
+} from './states.ts'
 
 // Every call the application makes to the provider's sign-in, in one place.
 // The request carries no parameter restricting the code to an existing user:
@@ -10,14 +15,11 @@ import { stateOfRequest, stateOfVerification, type SignInState } from './states.
 // carries the widget's token, which the provider checks when its own
 // bot-mitigation setting is on and ignores when it is off.
 
-export interface SessionState {
-  status: SessionStatus
-  email?: string
-}
+export type { SessionState }
 
 export function onSession(listener: (state: SessionState) => void): () => void {
   const { data } = backend.auth.onAuthStateChange((_event, session) => {
-    listener(session ? { status: 'present', email: session.user.email } : { status: 'absent' })
+    listener(stateOfSession(session))
   })
   return () => data.subscription.unsubscribe()
 }

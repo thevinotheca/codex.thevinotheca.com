@@ -6,7 +6,9 @@ import { createClient } from '@supabase/supabase-js'
 import { CODEX, entryStore, newEntryId, syncedStore, type Entry, type EntryDraft } from '../src/entries/index.ts'
 import { CompositeEntryStore } from '../src/entries/composite.ts'
 import { LocalEntryStore } from '../src/entries/local.ts'
+import { Accounts, accountDatabase, PRE_UPGRADE } from '../src/backend/accounts.ts'
 import { storedConsent } from '../src/backend/consent.ts'
+import { Offer } from '../src/backend/offer.ts'
 import { plan, Synchroniser } from '../src/backend/reconcile.ts'
 import { fromRow, PAGE_SIZE, pull, push, type Backend, type Database, type EntryRow } from '../src/backend/sync.ts'
 
@@ -17,6 +19,10 @@ import { fromRow, PAGE_SIZE, pull, push, type Backend, type Database, type Entry
 // thousand rows a request, timestamps in the server's notation, created_at
 // and user_id assigned on insert. Nothing reaches the network. The round
 // trip against the real provider is not covered here; the walk covers it.
+//
+// The stand-in keeps each row under the member who inserted it and answers
+// each request with that member's rows alone, as row-level security does;
+// the primary key is the relation's, across every member.
 
 interface Sent {
   method: string
@@ -63,10 +69,14 @@ function project(rows: Record<string, unknown>[], select: string | null): Record
 }
 
 // What a case may do to the stand-in between requests: run something just
-// before a request is answered, refuse a method outright, or apply a write
-// and then lose its response, as a dropped connection does.
+// before a request is answered, hold a request until a case lets it go,
+// refuse a method outright, or apply a write and then lose its response, as
+// a dropped connection does. The member is whoever's session the next
+// request carries.
 interface Control {
+  member: string
   before?: (method: string) => void
+  hold?: (method: string) => Promise<void> | undefined
   refuse: Set<string>
   loseResponse: Set<string>
 }
@@ -75,9 +85,15 @@ function standIn() {
   // Held in insertion order, as a heap holds them; only an order clause sorts.
   const rows: Record<string, unknown>[] = []
   const requests: Sent[] = []
-  const control: Control = { refuse: new Set(), loseResponse: new Set() }
+  const control: Control = { member: 'stand-in-member', refuse: new Set(), loseResponse: new Set() }
 
-  function handle(method: string, url: URL, body: unknown, prefer: string): { status: number; body?: unknown } {
+  function handle(
+    method: string,
+    url: URL,
+    body: unknown,
+    prefer: string,
+    member: string,
+  ): { status: number; body?: unknown } {
     // A client that does not stop is refused, so a runaway pull fails its
     // case rather than the run.
     if (requests.length >= MAX_REQUESTS) return { status: 429, body: { message: 'too many requests' } }
@@ -94,7 +110,9 @@ function standIn() {
     }
 
     if (method === 'GET') {
-      let out = rows.filter((r) => matches(r, 'codex', params.get('codex')) && matches(r, 'id', params.get('id')))
+      let out = rows.filter(
+        (r) => r.user_id === member && matches(r, 'codex', params.get('codex')) && matches(r, 'id', params.get('id')),
+      )
       const order = params.get('order')
       if (order === 'id.asc') out.sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))
       else if (order !== null) return { status: 400, body: { message: `unexpected order ${order}` } }
@@ -110,7 +128,7 @@ function standIn() {
           return { status: 400, body: { code: '23514', message: 'violates check constraint' } }
         }
         rows.push({
-          user_id: 'stand-in-member',
+          user_id: member,
           created_at: serverTime(new Date().toISOString()),
           ...item,
           updated_at: serverTime(item.updated_at),
@@ -123,7 +141,8 @@ function standIn() {
     // PATCH
     const patch = body as Record<string, unknown>
     const changed = rows.filter(
-      (r) => matches(r, 'id', params.get('id')) && matches(r, 'updated_at', params.get('updated_at')),
+      (r) =>
+        r.user_id === member && matches(r, 'id', params.get('id')) && matches(r, 'updated_at', params.get('updated_at')),
     )
     for (const row of changed) {
       Object.assign(row, patch, {
@@ -139,10 +158,13 @@ function standIn() {
     const url = new URL(input instanceof Request ? input.url : String(input))
     const method = (init.method ?? 'GET').toUpperCase()
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
+    // The session the request was sent under, whatever happens while it is held.
+    const member = control.member
+    await control.hold?.(method)
     control.before?.(method)
     const result = control.refuse.has(method)
       ? { status: 500, body: { message: 'stand-in refused' } }
-      : handle(method, url, body, new Headers(init.headers).get('prefer') ?? '')
+      : handle(method, url, body, new Headers(init.headers).get('prefer') ?? '', member)
     const sent = { method, url, body, response: result.body }
     requests.push(sent)
     wire.push(sent)
@@ -171,13 +193,12 @@ function memoryStorage(): Storage {
   }
 }
 
-// A device: its own local store, its own origin's answer, and a synchroniser
-// against the given stand-in, with a session present.
-function device(name: string, client: Backend, storage: Storage = memoryStorage()) {
+// A device: its own local store and a synchroniser against the given
+// stand-in.
+function device(name: string, client: Backend) {
   const store = new LocalEntryStore({ name })
-  const consent = storedConsent(() => storage)
-  const sync = new Synchroniser(client, store, consent)
-  return { store, consent, sync, storage }
+  const sync = new Synchroniser(client, store)
+  return { store, sync }
 }
 
 const methodsOf = (requests: Sent[]) => requests.map((r) => r.method)
@@ -411,7 +432,6 @@ test('a conditional update whose condition does not hold reports another device 
 test('through the reconciler, a lost race ends synchronised, with the winner on the device', async () => {
   const { client, rows, control } = standIn()
   const a = device('sync-race', client)
-  a.consent.set('confirmed')
   const created = await a.store.createEntry(CODEX, draft({ rating: 5 }))
   await a.sync.sessionChanged(true)
   assert.equal(rows.length, 1)
@@ -438,7 +458,6 @@ test('through the reconciler, a lost race ends synchronised, with the winner on 
 test('a write that landed but whose response was lost is not an error when it is sent again', async () => {
   const { client, rows, control, requests } = standIn()
   const a = device('sync-lost-response', client)
-  a.consent.set('confirmed')
   const created = await a.store.createEntry(CODEX, draft({ rating: 5 }))
   await a.sync.sessionChanged(true)
   await tick()
@@ -471,8 +490,6 @@ test('a tombstone travels in both directions, and the seam\'s own reads still do
   const { client, rows } = standIn()
   const a = device('sync-travel-a', client)
   const b = device('sync-travel-b', client)
-  a.consent.set('confirmed')
-  b.consent.set('confirmed')
   const one = await a.store.createEntry(CODEX, draft())
   const two = await a.store.createEntry(CODEX, draft())
   await a.sync.sessionChanged(true)
@@ -539,7 +556,6 @@ test('two updates to one entry inside a millisecond, each pushed: the second rea
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-26T10:00:00.000Z') })
   const { client, rows, requests } = standIn()
   const a = device('sync-held-clock', client)
-  a.consent.set('confirmed')
   const created = await a.store.createEntry(CODEX, draft({ rating: 5 }))
   await a.sync.sessionChanged(true)
   assert.equal(rows.length, 1)
@@ -557,97 +573,6 @@ test('two updates to one entry inside a millisecond, each pushed: the second rea
   assert.equal(Date.parse(rows[0].updated_at as string), Date.parse(second.updatedAt))
   assert.equal(a.sync.getState().phase, 'idle')
   assert.equal(a.sync.getState().pending?.size, 0)
-  await a.store.close()
-})
-
-test('no push is attempted at an origin whose confirmation has not been given, and one is attempted the moment it has', async () => {
-  const { client, rows, requests } = standIn()
-  const a = device('sync-gate-accept', client)
-  for (let i = 0; i < 3; i++) await a.store.createEntry(CODEX, draft())
-  await a.sync.sessionChanged(true)
-  assert.deepEqual(a.sync.getState().question, { count: 3 })
-  await a.sync.request()
-  assert.deepEqual(methodsOf(requests), ['GET', 'GET'])
-  assert.equal(rows.length, 0)
-  assert.equal(a.consent.get(), undefined)
-  assert.equal(a.sync.getState().pending?.size, 3)
-
-  requests.length = 0
-  await a.sync.confirm()
-  assert.deepEqual(methodsOf(requests), ['GET', 'POST'])
-  assert.equal(rows.length, 3)
-  assert.equal(a.consent.get(), 'confirmed')
-  assert.equal(a.sync.getState().question, undefined)
-  assert.equal(a.sync.getState().pending?.size, 0)
-  await a.store.close()
-})
-
-test('a declined confirmation withholds the push and leaves the local record intact', async () => {
-  const { client, rows, requests } = standIn()
-  const storage = memoryStorage()
-  const a = device('sync-gate-decline', client, storage)
-  const made: Entry[] = []
-  for (let i = 0; i < 3; i++) made.push(await a.store.createEntry(CODEX, draft()))
-  await a.store.deleteEntry(made[2].id)
-  await a.sync.sessionChanged(true)
-  assert.deepEqual(a.sync.getState().question, { count: 2 })
-  const before = await a.store.readRecords(CODEX)
-
-  a.sync.decline()
-  await a.sync.request()
-  await a.sync.request()
-  assert.ok(methodsOf(requests).every((m) => m === 'GET'))
-  assert.equal(rows.length, 0)
-  assert.equal(a.sync.getState().question, undefined)
-  assert.equal(a.sync.getState().pending?.size, 3)
-  assert.deepEqual(await a.store.readRecords(CODEX), before)
-  assert.equal((await a.store.exportEntries()).length, 2)
-
-  // A reload in the same session does not ask again.
-  const reloaded = new Synchroniser(client, a.store, storedConsent(() => storage))
-  await reloaded.sessionChanged(true)
-  assert.equal(reloaded.getState().question, undefined)
-  assert.equal(rows.length, 0)
-
-  // The question returns at the next sign-in.
-  await reloaded.sessionChanged(false)
-  await reloaded.sessionChanged(true)
-  assert.deepEqual(reloaded.getState().question, { count: 2 })
-  assert.equal(rows.length, 0)
-  assert.ok(methodsOf(requests).every((m) => m === 'GET'))
-  await a.store.close()
-})
-
-test('a second confirmation at an origin whose entries are already on the server pushes nothing', async () => {
-  const { client, rows, requests } = standIn()
-  const a = device('sync-gate-second', client)
-  for (let i = 0; i < 2; i++) await a.store.createEntry(CODEX, draft())
-  await a.sync.sessionChanged(true)
-  await a.sync.confirm()
-  assert.equal(rows.length, 2)
-
-  // The origin's answer is gone; its entries are on the server already.
-  const again = new Synchroniser(client, a.store, storedConsent(() => memoryStorage()))
-  requests.length = 0
-  await again.sessionChanged(true)
-  assert.deepEqual(again.getState().question, { count: 2 })
-  await again.confirm()
-  assert.equal(again.getState().phase, 'idle')
-  assert.deepEqual(methodsOf(requests), ['GET', 'GET'])
-  assert.equal(rows.length, 2)
-  assert.equal(again.getState().pending?.size, 0)
-  await a.store.close()
-})
-
-test('an origin holding nothing unattached is not asked, and what is written there afterwards is sent', async () => {
-  const { client, rows } = standIn()
-  const a = device('sync-gate-empty', client)
-  await a.sync.sessionChanged(true)
-  assert.equal(a.sync.getState().question, undefined)
-  assert.equal(a.consent.get(), 'confirmed')
-  await a.store.createEntry(CODEX, draft())
-  await a.sync.request()
-  assert.equal(rows.length, 1)
   await a.store.close()
 })
 
@@ -679,7 +604,7 @@ test('the composite store is the one selected; each write through it, and no rea
   const { client, rows } = standIn()
   const local = new LocalEntryStore({ name: 'sync-composite' })
   const composite = new CompositeEntryStore(local)
-  const sync = new Synchroniser(client, local, storedConsent(() => memoryStorage()))
+  const sync = new Synchroniser(client, local)
   await sync.sessionChanged(true)
   let writes = 0
   composite.onWrite(() => writes++)
@@ -720,7 +645,6 @@ test('the composite store is the one selected; each write through it, and no rea
 test('without a session nothing is sent; a failure leaves the record on the device and the next run recovers', async () => {
   const { client, rows, requests, control } = standIn()
   const a = device('sync-failure', client)
-  a.consent.set('confirmed')
   const first = await a.store.createEntry(CODEX, draft())
   await a.sync.request()
   assert.equal(requests.length, 0)
@@ -750,23 +674,346 @@ test('without a session nothing is sent; a failure leaves the record on the devi
   await a.store.close()
 })
 
-test('the origin\'s answer: confirmed is kept, declined is cleared at sign-out, and refusing storage holds it in memory', () => {
+// One browser profile: one storage area holding every database, one
+// origin's storage, and over them the store, synchroniser, offer and
+// account wiring the runtime builds. The pre-upgrade database is named
+// afresh for each case, so no case finds another's; the name the runtime
+// uses is asserted on its own.
+function browser(client: Backend, control: Control, storage: Storage = memoryStorage()) {
+  const preUpgrade = `pre-upgrade-${newEntryId()}`
+  const store = new LocalEntryStore({ name: preUpgrade })
+  const sync = new Synchroniser(client, store)
+  const consent = storedConsent(() => storage)
+  const offer = new Offer(store, consent, preUpgrade, () => void sync.request())
+  const accounts = new Accounts(store, sync, offer, async () => {}, preUpgrade)
+  return {
+    store,
+    sync,
+    consent,
+    offer,
+    accounts,
+    preUpgrade,
+    signIn(account: string) {
+      control.member = account
+      return accounts.changed(account)
+    },
+    signOut() {
+      return accounts.changed(undefined)
+    },
+  }
+}
+
+const account = () => `account-${newEntryId()}`
+
+// The device record as it stood before this change: entries written into
+// the one database every account shared, one of them deleted.
+async function preUpgradeRecord(name: string, live: number): Promise<Entry[]> {
+  const seed = new LocalEntryStore({ name })
+  const made: Entry[] = []
+  for (let i = 0; i < live + 1; i++) made.push(await seed.createEntry(CODEX, draft()))
+  await tick()
+  await seed.deleteEntry(made[live].id)
+  const records = await seed.readRecords(CODEX)
+  await seed.close()
+  return records
+}
+
+async function exists(name: string): Promise<boolean> {
+  return (await indexedDB.databases()).some((d) => d.name === name)
+}
+
+async function recordsIn(name: string): Promise<Entry[]> {
+  const store = new LocalEntryStore({ name })
+  const records = await store.readRecords(CODEX)
+  await store.close()
+  return records
+}
+
+test('the pre-upgrade device record is the database every account shared, and each account has its own', () => {
+  assert.equal(PRE_UPGRADE, 'codex')
+  assert.equal(accountDatabase('a1b2'), 'codex-a1b2')
+  assert.notEqual(accountDatabase('a'), accountDatabase('b'))
+})
+
+test('two accounts in one storage area: the second sees nothing of the first, and its synchronisation succeeds', async () => {
+  const { client, rows, control } = standIn()
+  const b = browser(client, control)
+  const first = account()
+  const second = account()
+
+  await b.signIn(first)
+  const made = [await b.store.createEntry(CODEX, draft()), await b.store.createEntry(CODEX, draft())]
+  await b.sync.request()
+  assert.equal(rows.filter((r) => r.user_id === first).length, 2)
+  await b.signOut()
+
+  await b.signIn(second)
+  assert.deepEqual(await b.store.readRecords(CODEX), [])
+  assert.deepEqual(await b.store.exportEntries(), [])
+  assert.equal(b.sync.getState().phase, 'idle')
+  assert.equal(b.sync.getState().pending?.size, 0)
+  assert.equal(rows.filter((r) => r.user_id === second).length, 0)
+  assert.equal(b.offer.getState().question, undefined)
+  await b.signOut()
+
+  // The first account's record is where it was.
+  await b.signIn(first)
+  assert.deepEqual((await b.store.exportEntries()).map((e) => e.id).sort(), made.map((e) => e.id).sort())
+  await b.signOut()
+})
+
+test('a pre-upgrade record holding live entries raises the question once, counting live entries, and pushes nothing of it', async () => {
+  const { client, rows, control } = standIn()
+  const b = browser(client, control)
+  await preUpgradeRecord(b.preUpgrade, 3)
+  let raised = 0
+  b.offer.subscribe(() => {
+    if (b.offer.getState().question) raised += 1
+  })
+  const member = account()
+
+  await b.signIn(member)
+  assert.deepEqual(b.offer.getState().question, { count: 3 })
+  await b.sync.request()
+  await b.sync.request()
+  assert.equal(raised, 1)
+  assert.deepEqual(b.offer.getState().question, { count: 3 })
+  assert.equal(rows.length, 0)
+  assert.deepEqual(await b.store.readRecords(CODEX), [])
+  await b.signOut()
+})
+
+test('on acceptance the record arrives in the account\'s database, tombstone included, is sent, and the pre-upgrade database is gone', async () => {
+  const { client, rows, control } = standIn()
+  const b = browser(client, control)
+  const before = await preUpgradeRecord(b.preUpgrade, 3)
+  const member = account()
+
+  await b.signIn(member)
+  assert.deepEqual(b.offer.getState().question, { count: 3 })
+  await b.offer.accept()
+  await b.sync.request()
+
+  const byId = (a: Entry, z: Entry) => (a.id < z.id ? -1 : 1)
+  assert.deepEqual([...(await b.store.readRecords(CODEX))].sort(byId), [...before].sort(byId))
+  assert.equal(await exists(b.preUpgrade), false)
+  assert.equal(b.offer.getState().question, undefined)
+  assert.equal(b.consent.get(member), 'confirmed')
+  assert.equal(rows.length, 4)
+  assert.ok(rows.every((r) => r.user_id === member))
+  assert.equal(rows.filter((r) => r.deleted_at !== null).length, 1)
+  assert.equal(b.sync.getState().pending?.size, 0)
+  await b.signOut()
+})
+
+test('on refusal the pre-upgrade record stays, the account\'s database is empty, and the same account is asked again at its next sign-in', async () => {
+  const { client, rows, control } = standIn()
+  const b = browser(client, control)
+  const before = await preUpgradeRecord(b.preUpgrade, 3)
+  const member = account()
+
+  await b.signIn(member)
+  b.offer.decline()
+  await b.sync.request()
+  assert.equal(b.offer.getState().question, undefined)
+  assert.deepEqual(await b.store.readRecords(CODEX), [])
+  assert.equal(rows.length, 0)
+
+  // A reload in the same session does not ask again.
+  const reloaded = new Offer(b.store, b.consent, b.preUpgrade, () => undefined)
+  await reloaded.consider(member)
+  assert.equal(reloaded.getState().question, undefined)
+
+  await b.signOut()
+  assert.deepEqual(await recordsIn(b.preUpgrade), before)
+  await b.signIn(member)
+  assert.deepEqual(b.offer.getState().question, { count: 3 })
+  await b.signOut()
+})
+
+test('after an acceptance, a later sign-in raises no question', async () => {
+  const { client, control } = standIn()
+  const b = browser(client, control)
+  await preUpgradeRecord(b.preUpgrade, 2)
+  const member = account()
+
+  await b.signIn(member)
+  await b.offer.accept()
+  await b.signOut()
+  await b.signIn(member)
+  assert.equal(b.offer.getState().question, undefined)
+  await b.signOut()
+})
+
+test('the answer stored for one account is not visible to another', () => {
   const storage = memoryStorage()
   const consent = storedConsent(() => storage)
-  consent.set('declined')
-  assert.equal(storedConsent(() => storage).get(), 'declined')
-  consent.clearDecline()
-  assert.equal(consent.get(), undefined)
-  consent.set('confirmed')
-  consent.clearDecline()
-  assert.equal(storedConsent(() => storage).get(), 'confirmed')
-
+  consent.set('first', 'declined')
+  assert.equal(consent.get('second'), undefined)
+  consent.set('second', 'confirmed')
+  assert.equal(storedConsent(() => storage).get('first'), 'declined')
+  consent.clearDecline('second')
+  consent.clearDecline('third')
+  assert.equal(consent.get('first'), 'declined')
+  consent.clearDecline('first')
+  assert.equal(consent.get('first'), undefined)
+  assert.equal(consent.get('second'), 'confirmed')
+  // Without storage an answer is held for the page, still per account.
   const refusing = storedConsent(() => {
     throw new Error('storage refused')
   })
-  assert.equal(refusing.get(), undefined)
-  refusing.set('confirmed')
-  assert.equal(refusing.get(), 'confirmed')
+  refusing.set('first', 'declined')
+  assert.equal(refusing.get('first'), 'declined')
+  assert.equal(refusing.get('second'), undefined)
+})
+
+test('the pre-upgrade record is offered to the first account to find it and to no other, whatever that account answers', async () => {
+  const { client, rows, control } = standIn()
+  const b = browser(client, control)
+  await preUpgradeRecord(b.preUpgrade, 3)
+  const first = account()
+  const second = account()
+
+  await b.signIn(first)
+  assert.deepEqual(b.offer.getState().question, { count: 3 })
+  b.offer.decline()
+  await b.signOut()
+
+  await b.signIn(second)
+  assert.equal(b.offer.getState().question, undefined)
+  await b.offer.accept()
+  assert.deepEqual(await b.store.readRecords(CODEX), [])
+  assert.equal(rows.length, 0)
+  await b.signOut()
+
+  await b.signIn(first)
+  assert.deepEqual(b.offer.getState().question, { count: 3 })
+  await b.signOut()
+})
+
+test('where the claim cannot be stored, nobody is offered the pre-upgrade record', async () => {
+  const { client, control } = standIn()
+  const refusing = {
+    ...memoryStorage(),
+    getItem: () => null,
+    setItem: () => {
+      throw new Error('storage refused')
+    },
+  } as Storage
+  const b = browser(client, control, refusing)
+  await preUpgradeRecord(b.preUpgrade, 2)
+  await b.signIn(account())
+  assert.equal(b.offer.getState().question, undefined)
+  await b.signOut()
+})
+
+test('with no pre-upgrade database nothing is asked and none is created', async () => {
+  const { client, control } = standIn()
+  const b = browser(client, control)
+  await b.signIn(account())
+  assert.equal(b.offer.getState().question, undefined)
+  assert.equal(await exists(b.preUpgrade), false)
+  await b.signOut()
+})
+
+test('accepting a record the server already holds at an equal updatedAt sends nothing', async () => {
+  const { client, rows, control, requests } = standIn()
+  const b = browser(client, control)
+  const member = account()
+  const before = await preUpgradeRecord(b.preUpgrade, 2)
+  control.member = member
+  await push(client, { insert: before, update: [] })
+  assert.equal(rows.length, 3)
+
+  requests.length = 0
+  await b.signIn(member)
+  await b.offer.accept()
+  await b.sync.request()
+  assert.deepEqual([...new Set(methodsOf(requests))], ['GET'])
+  assert.equal(rows.length, 3)
+  assert.equal((await b.store.readRecords(CODEX)).length, 3)
+  assert.equal(b.sync.getState().pending?.size, 0)
+  await b.signOut()
+})
+
+test('a synchronisation pushes the device\'s record without consulting any gate', async () => {
+  const { client, rows, requests } = standIn()
+  const a = device('sync-ungated', client)
+  for (let i = 0; i < 3; i++) await a.store.createEntry(CODEX, draft())
+  await a.sync.sessionChanged(true)
+  assert.deepEqual(methodsOf(requests), ['GET', 'POST'])
+  assert.equal(rows.length, 3)
+  assert.equal(a.sync.getState().phase, 'idle')
+  assert.equal(a.sync.getState().pending?.size, 0)
+  await a.store.close()
+})
+
+test('a sign-in with nothing before it points the store at the account\'s database at once, before any wait', async () => {
+  const { client, control } = standIn()
+  const b = browser(client, control)
+  await preUpgradeRecord(b.preUpgrade, 2)
+  const member = account()
+  control.member = member
+  const settled = b.accounts.changed(member)
+  // Read in the same step as the callback, as a screen let through by the
+  // shell's listener would.
+  const read = b.store.exportEntries()
+  assert.deepEqual(await read, [])
+  await settled
+  await b.signOut()
+})
+
+test('pointing the store at another database advances the revision, so a screen that read the old one reads again', async () => {
+  const { client, control } = standIn()
+  const b = browser(client, control)
+  await preUpgradeRecord(b.preUpgrade, 2)
+  const member = account()
+  // A screen that read before the account's database was in place.
+  assert.equal((await b.store.exportEntries()).length, 2)
+  const revision = b.sync.getState().revision
+
+  await b.signIn(member)
+  const signedIn = b.sync.getState().revision
+  assert.ok(signedIn > revision)
+  assert.deepEqual(await b.store.exportEntries(), [])
+
+  // The same account again changes nothing and advances nothing.
+  await b.accounts.changed(member)
+  assert.equal(b.sync.getState().revision, signedIn)
+  await b.signOut()
+  assert.ok(b.sync.getState().revision > signedIn)
+})
+
+test('a synchronisation running when the session ends writes into the account\'s database, never the one the store moves to', async () => {
+  const { client, rows, control } = standIn()
+  const b = browser(client, control)
+  const member = account()
+  await b.signIn(member)
+
+  // Another device of the same member writes while this one is idle.
+  control.member = member
+  const elsewhere = { ...draft(), codex: CODEX, schemaVersion: 1, updatedAt: new Date().toISOString() } as Entry
+  await push(client, { insert: [elsewhere], update: [] })
+  assert.equal(rows.length, 1)
+
+  // A synchronisation whose pull is held until after the sign-out begins.
+  let release = () => {}
+  let entered = () => {}
+  const held = new Promise<void>((r) => (entered = r))
+  control.hold = (method) => {
+    if (method !== 'GET') return undefined
+    control.hold = undefined
+    entered()
+    return new Promise<void>((r) => (release = r))
+  }
+  const running = b.sync.request()
+  await held
+  const out = b.signOut()
+  release()
+  await Promise.all([running, out])
+
+  assert.deepEqual(await b.store.readRecords(CODEX), [])
+  assert.deepEqual((await recordsIn(accountDatabase(member))).map((e) => e.id), [elsewhere.id])
 })
 
 test('across every request: codex is only ever vini, and nothing emits DELETE or TRUNCATE against either relation', () => {

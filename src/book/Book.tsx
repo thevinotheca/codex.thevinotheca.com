@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { synchroniser, useSync } from '../backend/runtime.ts'
+import { offer, useOffer, useSync } from '../backend/runtime.ts'
 import type { Entry } from '../entries/index.ts'
 import { COLOUR_LABELS, colourOf, type Colour } from '../reference/grapes.ts'
 import {
@@ -325,21 +325,25 @@ function StatsRow({ entries }: { entries: Entry[] }) {
   )
 }
 
-// The member's answer to whether the entries this device held before the
-// account are to be added to it. Until it is given, nothing is sent.
+// The member's answer to whether the wines this browser held before the
+// update are to be added to their account. Asked of that one account alone.
+//
+// PLACEHOLDER WORDING. The member-facing text of this question is not yet
+// written; it is to be written together with the two messages Position 189
+// holds. What stands here is plain and provisional.
 function Attach({ count }: { count: number }) {
   const one = count === 1
   return (
     <div className="sync-attach">
       <p className="entry-confirm">
-        This device holds {count} {one ? 'wine' : 'wines'} not yet in your account.
+        This browser holds {count} {one ? 'wine' : 'wines'} from before the update.
         Add {one ? 'it' : 'them'} to your account?
       </p>
       <div className="action-pair">
-        <button className="action action-quiet" type="button" onClick={() => synchroniser.decline()}>
+        <button className="action action-quiet" type="button" onClick={() => offer.decline()}>
           Not now
         </button>
-        <button className="action" type="button" onClick={() => void synchroniser.confirm()}>
+        <button className="action" type="button" onClick={() => void offer.accept()}>
           Add
         </button>
       </div>
@@ -356,6 +360,7 @@ const SYNC_LINES = {
 
 function Book() {
   const sync = useSync()
+  const { question } = useOffer()
   const [entries, setEntries] = useState<Entry[]>()
   const [failed, setFailed] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
@@ -435,7 +440,7 @@ function Book() {
       </header>
 
       {sync.phase !== 'idle' && <p className="sync-line" role="status">{SYNC_LINES[sync.phase]}</p>}
-      {sync.question && <Attach count={sync.question.count} />}
+      {question && <Attach count={question.count} />}
 
       {entries && entries.length > 0 && <StatsRow entries={entries} />}
 

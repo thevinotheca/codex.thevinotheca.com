@@ -1,45 +1,69 @@
-// The member's answer, at this origin, to whether the entries the device
-// held before the account are to be added to it. One flag for the origin,
-// held outside the entries store and never on an entry. Confirmed is kept
-// for good. Declined is kept until the session ends, so the question
-// returns at the next sign-in here.
+// What this browser remembers about the pre-upgrade device record: the
+// database every account wrote to before each account had its own. Held
+// outside the entries store and never on an entry.
+//
+// The claim: the one account the record is offered to, set at the first
+// sign-in that finds live entries in it. No other account is ever offered
+// it. A claim that cannot be stored is not made, and then nobody is offered
+// the record: held in memory alone it would be forgotten at the next load,
+// and the next account to sign in would claim it.
+//
+// The answer: each account's own, under its own key, so no account reads
+// another's. Confirmed is kept. Declined is cleared when that account's
+// session ends, so the question returns at its next sign-in. Browser
+// storage can be absent or refuse; an answer is then held for the life of
+// the page.
 
 export type Answer = 'confirmed' | 'declined'
 
 export interface Consent {
-  get(): Answer | undefined
-  set(answer: Answer): void
-  clearDecline(): void
+  // Whether the record may be offered to this account: true if the claim is
+  // this account's, or was absent and is now stored as this account's.
+  claim(account: string): boolean
+  get(account: string): Answer | undefined
+  set(account: string, answer: Answer): void
+  clearDecline(account: string): void
 }
 
-const KEY = 'codex.attach'
+const CLAIM = 'codex.preUpgrade.account'
+const answerKey = (account: string) => `codex.attach:${account}`
 
-// Browser storage can be absent or refuse; the answer is then held for the
-// life of the page, and asked again on the next load.
 export function storedConsent(storage: () => Storage): Consent {
-  let held: Answer | undefined
-  const read = (): Answer | undefined => {
+  const held = new Map<string, Answer>()
+  const get = (account: string): Answer | undefined => {
     try {
-      const value = storage().getItem(KEY)
-      return value === 'confirmed' || value === 'declined' ? value : held
+      const value = storage().getItem(answerKey(account))
+      return value === 'confirmed' || value === 'declined' ? value : held.get(account)
     } catch {
-      return held
+      return held.get(account)
     }
   }
-  const write = (answer: Answer | undefined) => {
-    held = answer
+  const write = (account: string, answer: Answer | undefined) => {
+    if (answer === undefined) held.delete(account)
+    else held.set(account, answer)
     try {
-      if (answer === undefined) storage().removeItem(KEY)
-      else storage().setItem(KEY, answer)
+      if (answer === undefined) storage().removeItem(answerKey(account))
+      else storage().setItem(answerKey(account), answer)
     } catch {
       // Held in memory alone.
     }
   }
   return {
-    get: read,
+    claim: (account) => {
+      try {
+        const s = storage()
+        const claimed = s.getItem(CLAIM)
+        if (claimed !== null) return claimed === account
+        s.setItem(CLAIM, account)
+        return s.getItem(CLAIM) === account
+      } catch {
+        return false
+      }
+    },
+    get,
     set: write,
-    clearDecline: () => {
-      if (read() === 'declined') write(undefined)
+    clearDecline: (account) => {
+      if (get(account) === 'declined') write(account, undefined)
     },
   }
 }
