@@ -96,7 +96,7 @@ async function migrate(
 }
 
 export class LocalEntryStore implements EntryStore {
-  private readonly name: string
+  private name: string
   private readonly schemaVersion: number
   private readonly migrations: Migrations
   private db?: Promise<IDBPDatabase<CodexDB>>
@@ -111,8 +111,9 @@ export class LocalEntryStore implements EntryStore {
   }
 
   private open(): Promise<IDBPDatabase<CodexDB>> {
+    if (this.db) return this.db
     const { schemaVersion, migrations } = this
-    this.db ??= openDB<CodexDB>(this.name, schemaVersion, {
+    const opening: Promise<IDBPDatabase<CodexDB>> = openDB<CodexDB>(this.name, schemaVersion, {
       async upgrade(db, _oldVersion, _newVersion, tx) {
         if (!db.objectStoreNames.contains('entries')) {
           const entries = db.createObjectStore('entries', { keyPath: 'id' })
@@ -124,15 +125,36 @@ export class LocalEntryStore implements EntryStore {
         // A failed migration aborts the upgrade, leaving the old version intact.
         await migrate(tx, schemaVersion, migrations).catch(() => tx.abort())
       },
-      blocking: () => this.close(),
+      // Another connection wants this database upgraded or deleted. This
+      // handle closes, and only this one: the store may have been pointed at
+      // another database since it was opened.
+      blocking: () => {
+        if (this.db === opening) this.db = undefined
+        void opening.then((db) => db.close())
+      },
     })
-    return this.db
+    this.db = opening
+    return opening
   }
 
   async close(): Promise<void> {
     const db = this.db
     this.db = undefined
     if (db) (await db).close()
+  }
+
+  // Points the store at another database, by name; what the name stands for
+  // is decided elsewhere. The name and the handle change together, at once,
+  // so no read begun after this call can reach the database it left. The
+  // handle it left is closed once it has opened. Returns whether the
+  // database changed.
+  useDatabase(name: string): boolean {
+    if (name === this.name) return false
+    const left = this.db
+    this.db = undefined
+    this.name = name
+    if (left) void left.then((db) => db.close(), () => undefined)
+    return true
   }
 
   async listEntries(codex: Codex, { limit, cursor }: Page): Promise<EntryPage> {

@@ -311,3 +311,23 @@ test('geocoding cache is created empty', async () => {
   await store.close()
   assert.equal((await raw(name)).geocode, 0)
 })
+
+test('useDatabase points the store at another database at once: the next read is of that one, and the same name changes nothing', async () => {
+  const left = 'use-database-left'
+  const store = new LocalEntryStore({ name: left })
+  const held = await store.createEntry(CODEX, draft())
+  // A read under way when the store is pointed elsewhere, as a screen's
+  // would be at a sign-in.
+  const before = store.exportEntries()
+
+  assert.equal(store.useDatabase('use-database-right'), true)
+  const after = store.exportEntries()
+  assert.deepEqual((await before).map((e) => e.id), [held.id])
+  assert.deepEqual(await after, [])
+  assert.equal(store.useDatabase('use-database-right'), false)
+
+  // Back again, the record is where it was.
+  assert.equal(store.useDatabase(left), true)
+  assert.deepEqual((await store.exportEntries()).map((e) => e.id), [held.id])
+  await store.close()
+})
