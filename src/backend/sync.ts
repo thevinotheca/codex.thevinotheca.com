@@ -37,6 +37,21 @@ export type Database = {
         Update: EntryUpdate
         Relationships: []
       }
+      // The member's own profile, read and written by profile.ts alone.
+      profiles: {
+        Row: {
+          user_id: string
+          display_name: string | null
+          location: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: {
+          display_name?: string | null
+          location?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: Record<never, never>
     Functions: Record<never, never>

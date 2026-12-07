@@ -1,18 +1,72 @@
-import { useState, type ChangeEvent } from 'react'
+import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import type { Member } from '../backend/profile.ts'
+import { profile, useProfile } from '../backend/runtime.ts'
 import { entryStore } from '../entries/index.ts'
 import { signOut } from '../session/auth.ts'
 import { useSession } from '../session/context.ts'
 import { exportFile, exportFileName, importEntries, parseExport, type ImportResult } from './transfer.ts'
 
-// Account: the address signed in and Sign out, then export and import of the
-// whole record. Account deletion is not drawn. Import writes what is new and
-// skips every identifier the store already holds, deleted ones included.
-// Signing out ends the session, and the shell's gate answers with the
-// sign-in screen.
+// Account: the member's name and place for the Book's byline, the address
+// signed in and Sign out, then export and import of the whole record.
+// Account deletion is not drawn. Import writes what is new and skips every
+// identifier the store already holds, deleted ones included. Signing out
+// ends the session, and the shell's gate answers with the sign-in screen.
+
+// The name and the place, and Save. A field left empty clears what was set.
+// Drawn afresh whenever the stored profile changes, so the fields show what
+// the server last answered. A Save that fails is reported here, beside it,
+// and changes nothing.
+function ProfileForm({ member, busy, setBusy }: {
+  member?: Member
+  busy: boolean
+  setBusy: (busy: boolean) => void
+}) {
+  const [name, setName] = useState(member?.name ?? '')
+  const [place, setPlace] = useState(member?.place ?? '')
+  const [error, setError] = useState<string>()
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError(undefined)
+    const saved = await profile.save(name, place)
+    setBusy(false)
+    if (!saved) setError('Not saved. Nothing was changed; try again.')
+  }
+
+  return (
+    <form className="form-required" onSubmit={save}>
+      <label className="field">
+        <span className="field-label">Name</span>
+        <input
+          name="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="name"
+          autoCapitalize="words"
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">Place</span>
+        <input
+          name="place"
+          value={place}
+          onChange={(e) => setPlace(e.target.value)}
+          autoComplete="off"
+          autoCapitalize="words"
+        />
+      </label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="action" type="submit" disabled={busy}>Save</button>
+    </form>
+  )
+}
 
 function Account() {
   const { email } = useSession()
+  const { member } = useProfile()
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<ImportResult>()
   const [error, setError] = useState<string>()
@@ -64,6 +118,13 @@ function Account() {
         <Link className="back" to="/">‹ The Book</Link>
         <h1 className="screen-title">Account</h1>
       </header>
+
+      <ProfileForm
+        key={`${member?.name ?? ''}\n${member?.place ?? ''}`}
+        member={member}
+        busy={busy}
+        setBusy={setBusy}
+      />
 
       <dl className="transfer-result">
         <div className="transfer-count account-address">

@@ -1016,7 +1016,7 @@ test('a synchronisation running when the session ends writes into the account\'s
   assert.deepEqual((await recordsIn(accountDatabase(member))).map((e) => e.id), [elsewhere.id])
 })
 
-test('across every request: codex is only ever vini, and nothing emits DELETE or TRUNCATE against either relation', () => {
+test('across every request of the entries synchronisation: codex is only ever vini, every request is to entries, nothing emits DELETE or TRUNCATE, and nothing names profiles', () => {
   assert.equal(CODEX, 'vini')
   const methods = new Set(wire.map((r) => r.method))
   assert.deepEqual([...methods].sort(), ['GET', 'PATCH', 'POST'])

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { offer, useOffer, useSync } from '../backend/runtime.ts'
+import { bylineOf, copyrightOf } from '../backend/profile.ts'
+import { offer, useOffer, useProfile, useSync } from '../backend/runtime.ts'
 import type { Entry } from '../entries/index.ts'
 import { COLOUR_LABELS, colourOf, type Colour } from '../reference/grapes.ts'
 import {
@@ -361,6 +362,10 @@ const SYNC_LINES = {
 function Book() {
   const sync = useSync()
   const { question } = useOffer()
+  // The member's own name and place, as read at sign-in; the Book makes no
+  // request for them.
+  const { member } = useProfile()
+  const byline = bylineOf(member)
   const [entries, setEntries] = useState<Entry[]>()
   const [failed, setFailed] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
@@ -425,9 +430,12 @@ function Book() {
             <div className="book-masthead-subtitle">A Codex of Vinotheca</div>
             <div className="book-masthead-motto">❧ <em>in vino, cognitio</em> ❧</div>
           </div>
-          <div className="meta">
-            <div className="author">Jure Skarabot · New York</div>
-          </div>
+          {/* No byline until the member has set a name. */}
+          {byline && (
+            <div className="meta">
+              <div className="author">{byline}</div>
+            </div>
+          )}
         </div>
         {/* Add wine, then the Atlas and Account, moved up from the foot: the
             Atlas is reachable no other way (Positions 186 and 187). Add is
@@ -507,7 +515,7 @@ function Book() {
 
       <footer className="page-footer">
         <div className="footer-motto">❧ <em>in vino, cognitio</em> ❧</div>
-        <div className="footer-copyright">© Jure Skarabot · MMXXVI</div>
+        <div className="footer-copyright">{copyrightOf(member)}</div>
       </footer>
 
       {wine && (
