@@ -203,7 +203,11 @@ export class LocalEntryStore implements EntryStore {
   async updateEntry(id: string, patch: EntryPatch): Promise<Entry> {
     const tx = (await this.open()).transaction('entries', 'readwrite')
     const existing = await tx.store.get(id)
-    if (!isLive(existing)) throw new Error(`No entry ${id}`)
+    // Never held is not a member's situation and keeps an internal message.
+    // Deleted, here or elsewhere, means the member's edit is about to be
+    // lost, and they are told so.
+    if (existing === undefined) throw new Error(`No entry ${id}`)
+    if (!isLive(existing)) throw new Error('This wine is no longer in your book.')
     const entry: Entry = { ...existing }
     for (const key of PATCHABLE) {
       if (key in patch) Object.assign(entry, { [key]: patch[key] })
@@ -218,7 +222,11 @@ export class LocalEntryStore implements EntryStore {
   async deleteEntry(id: string): Promise<void> {
     const tx = (await this.open()).transaction('entries', 'readwrite')
     const existing = await tx.store.get(id)
-    if (!isLive(existing)) throw new Error(`No entry ${id}`)
+    // Never held is not a member's situation and keeps an internal message.
+    // Already deleted is what the member asked for: nothing is written, and
+    // neither updatedAt nor the tombstone moves. Restoring is not offered.
+    if (existing === undefined) throw new Error(`No entry ${id}`)
+    if (!isLive(existing)) return
     // The tombstone advances updatedAt, so it wins last-write-wins against
     // an earlier edit made elsewhere.
     const now = stamp(existing)

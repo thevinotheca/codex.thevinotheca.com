@@ -150,6 +150,55 @@ test('exportEntries and listDistinct', async () => {
   await store.close()
 })
 
+// A wine already gone, and one never held. Deleted is told apart from never
+// held first, and only then does each method decide.
+
+test('deleting a wine already deleted succeeds', async () => {
+  const store = new LocalEntryStore({ name: 'gone-delete-resolves' })
+  const gone = await store.createEntry(CODEX, draft())
+  await store.deleteEntry(gone.id)
+  await store.deleteEntry(gone.id)
+  await store.close()
+})
+
+test('deleting a wine already deleted writes nothing to the device', async () => {
+  const name = 'gone-delete-writes-nothing'
+  const before = new LocalEntryStore({ name })
+  const gone = await before.createEntry(CODEX, draft())
+  await before.deleteEntry(gone.id)
+  await before.close()
+  const tombstone = (await raw(name)).records.find((r) => r.id === gone.id)
+
+  const after = new LocalEntryStore({ name })
+  await after.deleteEntry(gone.id).catch(() => {})
+  await after.close()
+  assert.deepEqual((await raw(name)).records.find((r) => r.id === gone.id), tombstone)
+})
+
+test('deleting a wine the device never held raises the internal message', async () => {
+  const store = new LocalEntryStore({ name: 'never-delete' })
+  const id = newEntryId()
+  await assert.rejects(store.deleteEntry(id), { message: `No entry ${id}` })
+  await store.close()
+})
+
+test('saving an edit to a wine already deleted raises the member\'s sentence', async () => {
+  const store = new LocalEntryStore({ name: 'gone-update' })
+  const gone = await store.createEntry(CODEX, draft())
+  await store.deleteEntry(gone.id)
+  await assert.rejects(store.updateEntry(gone.id, { rating: 1 }), {
+    message: 'This wine is no longer in your book.',
+  })
+  await store.close()
+})
+
+test('saving an edit to a wine the device never held raises the internal message', async () => {
+  const store = new LocalEntryStore({ name: 'never-update' })
+  const id = newEntryId()
+  await assert.rejects(store.updateEntry(id, { rating: 1 }), { message: `No entry ${id}` })
+  await store.close()
+})
+
 test('tombstone round trip: delete, reload, it does not return', async () => {
   const name = 'tombstone'
   const before = new LocalEntryStore({ name })
@@ -166,8 +215,10 @@ test('tombstone round trip: delete, reload, it does not return', async () => {
   )
   assert.deepEqual((await after.exportEntries()).map((e) => e.id), [kept.id])
   assert.deepEqual(await after.listDistinct('grape'), ['Chardonnay'])
-  await assert.rejects(after.updateEntry(gone.id, { rating: 1 }))
-  await assert.rejects(after.deleteEntry(gone.id))
+  await assert.rejects(after.updateEntry(gone.id, { rating: 1 }), {
+    message: 'This wine is no longer in your book.',
+  })
+  await after.deleteEntry(gone.id)
   await after.close()
 
   // The tombstone is kept, not purged.
