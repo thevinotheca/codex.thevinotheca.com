@@ -1095,15 +1095,20 @@ button.action:disabled {
   color: var(--wine);
 }
 
-/* The address is text, not a count: set in the body face and allowed to
-   break, since an address can outrun a phone's width. */
-.account-address dd {
+/* Name, place and address are text, not counts: set in the body face and
+   allowed to break, since an address can outrun a phone's width. */
+.account-detail dd {
   min-width: 0;
   font-family: var(--sans);
   font-size: 16px;
   color: var(--ink);
   overflow-wrap: anywhere;
   text-align: right;
+}
+
+/* A name or place not set, shown quietly rather than left out. */
+.account-detail dd.account-detail-unset {
+  color: var(--ink-muted);
 }
 
 .transfer-file {

@@ -1,66 +1,30 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useReducer, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import type { Member } from '../backend/profile.ts'
 import { profile, useProfile } from '../backend/runtime.ts'
 import { entryStore } from '../entries/index.ts'
 import { signOut } from '../session/auth.ts'
 import { useSession } from '../session/context.ts'
+import { details, SHOWING, shown } from './details.ts'
 import { exportFile, exportFileName, importEntries, parseExport, type ImportResult } from './transfer.ts'
 
-// Account: the member's name and place for the Book's byline, the address
-// signed in and Sign out, then export and import of the whole record.
+// Account: who the member is — name, place and the address signed in, shown
+// as text with Edit and Sign out — then export and import of the whole record.
+// Edit opens the name and the place in place, with Save and Cancel; what the
+// block shows and what each action does are decided in details.ts. A field
+// left empty clears what was set. A Save that fails is reported beside it and
+// changes nothing; one that succeeds returns the block to text.
 // Account deletion is not drawn. Import writes what is new and skips every
 // identifier the store already holds, deleted ones included. Signing out
 // ends the session, and the shell's gate answers with the sign-in screen.
 
-// The name and the place, and Save. A field left empty clears what was set.
-// Drawn afresh whenever the stored profile changes, so the fields show what
-// the server last answered. A Save that fails is reported here, beside it,
-// and changes nothing.
-function ProfileForm({ member, busy, setBusy }: {
-  member?: Member
-  busy: boolean
-  setBusy: (busy: boolean) => void
-}) {
-  const [name, setName] = useState(member?.name ?? '')
-  const [place, setPlace] = useState(member?.place ?? '')
-  const [error, setError] = useState<string>()
-
-  async function save(event: FormEvent) {
-    event.preventDefault()
-    if (busy) return
-    setBusy(true)
-    setError(undefined)
-    const saved = await profile.save(name, place)
-    setBusy(false)
-    if (!saved) setError('Not saved. Nothing was changed; try again.')
-  }
-
+// A row for the name or the place. An unset value is shown, quietly, as
+// Not set, so a member can see the row is there to fill.
+function Detail({ term, value }: { term: string; value: string | null | undefined }) {
   return (
-    <form className="form-required" onSubmit={save}>
-      <label className="field">
-        <span className="field-label">Name</span>
-        <input
-          name="name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoComplete="name"
-          autoCapitalize="words"
-        />
-      </label>
-      <label className="field">
-        <span className="field-label">Place</span>
-        <input
-          name="place"
-          value={place}
-          onChange={(e) => setPlace(e.target.value)}
-          autoComplete="off"
-          autoCapitalize="words"
-        />
-      </label>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="action" type="submit" disabled={busy}>Save</button>
-    </form>
+    <div className="transfer-count account-detail">
+      <dt>{term}</dt>
+      <dd className={value ? undefined : 'account-detail-unset'}>{shown(value)}</dd>
+    </div>
   )
 }
 
@@ -68,8 +32,19 @@ function Account() {
   const { email } = useSession()
   const { member } = useProfile()
   const [busy, setBusy] = useState(false)
+  const [block, dispatch] = useReducer(details, SHOWING)
   const [result, setResult] = useState<ImportResult>()
   const [error, setError] = useState<string>()
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (busy || !block.editing) return
+    setBusy(true)
+    dispatch({ type: 'saving' })
+    const saved = await profile.save(block.name, block.place)
+    setBusy(false)
+    dispatch({ type: saved ? 'saved' : 'failed' })
+  }
 
   function leave() {
     if (busy) return
@@ -119,21 +94,64 @@ function Account() {
         <h1 className="screen-title">Account</h1>
       </header>
 
-      <ProfileForm
-        key={`${member?.name ?? ''}\n${member?.place ?? ''}`}
-        member={member}
-        busy={busy}
-        setBusy={setBusy}
-      />
+      {block.editing && (
+        <form className="form-required" onSubmit={save}>
+          <label className="field">
+            <span className="field-label">Name</span>
+            <input
+              name="name"
+              value={block.name}
+              onChange={(e) => dispatch({ type: 'change', field: 'name', value: e.target.value })}
+              autoComplete="name"
+              autoCapitalize="words"
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">Place</span>
+            <input
+              name="place"
+              value={block.place}
+              onChange={(e) => dispatch({ type: 'change', field: 'place', value: e.target.value })}
+              autoComplete="off"
+              autoCapitalize="words"
+            />
+          </label>
+          {block.error && <p className="form-error" role="alert">{block.error}</p>}
+          <div className="action-pair">
+            <button
+              className="action action-quiet"
+              type="button"
+              onClick={() => dispatch({ type: 'cancel' })}
+              disabled={busy}
+            >
+              Cancel
+            </button>
+            <button className="action" type="submit" disabled={busy}>Save</button>
+          </div>
+        </form>
+      )}
 
       <dl className="transfer-result">
-        <div className="transfer-count account-address">
+        {!block.editing && (
+          <>
+            <Detail term="Name" value={member?.name} />
+            <Detail term="Place" value={member?.place} />
+          </>
+        )}
+        <div className="transfer-count account-detail">
           <dt>Signed in as</dt>
           <dd>{email}</dd>
         </div>
       </dl>
 
       <ul className="screen-links">
+        {!block.editing && (
+          <li>
+            <button type="button" onClick={() => dispatch({ type: 'edit', member })} disabled={busy}>
+              Edit
+            </button>
+          </li>
+        )}
         <li>
           <button type="button" onClick={leave} disabled={busy}>Sign out</button>
         </li>
