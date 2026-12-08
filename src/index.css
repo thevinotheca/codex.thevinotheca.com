@@ -1065,8 +1065,10 @@ button.action:disabled {
   margin: 0 0 8px;
 }
 
-/* Account. The counts after an import, set large enough to read at arm's
-   length; the file picker sits hidden inside the Import action. */
+/* Account. One list shape carries both the member's details (name, place
+   and the address signed in) and the counts after an import, each row a term
+   and its value, set large enough to read at arm's length. The file picker
+   sits hidden inside the Import action. */
 
 .transfer-result {
   margin: 8px 0 40px;

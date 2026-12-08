@@ -1,4 +1,4 @@
-import type { Member } from '../backend/profile.ts'
+import { isSet, type Member } from '../backend/profile.ts'
 
 // The member's details on Account: name and place, shown as text beside the
 // address, or opened in place as two fields with Save and Cancel. What the
@@ -26,12 +26,10 @@ export type DetailsAction =
 
 export const SHOWING: Details = { editing: false }
 
-// PLACEHOLDER WORDING. The member-facing text of this message is not yet
-// written; it is to be written together with the import question and the two
-// messages Position 189 holds. What stands here is plain and provisional.
+// The shown text of a failed Save: the stored details are untouched.
 export const NOT_SAVED = 'Not saved. Nothing was changed; try again.'
 
-// PLACEHOLDER WORDING, as NOT_SAVED: the row's reading where a value is unset.
+// The shown text of a row whose value is unset.
 export const NOT_SET = 'Not set'
 
 export function details(state: Details, action: DetailsAction): Details {
@@ -51,8 +49,8 @@ export function details(state: Details, action: DetailsAction): Details {
   }
 }
 
-// A shown value: the value, or NOT_SET where there is none. Null, absent and
-// the empty string are alike nothing, as the byline treats them.
+// A shown value: the value, or NOT_SET where profile.ts's isSet says there is
+// none.
 export function shown(value: string | null | undefined): string {
-  return value || NOT_SET
+  return isSet(value) ? value : NOT_SET
 }

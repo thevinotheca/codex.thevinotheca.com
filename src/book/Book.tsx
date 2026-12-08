@@ -328,17 +328,13 @@ function StatsRow({ entries }: { entries: Entry[] }) {
 
 // The member's answer to whether the wines this browser held before the
 // update are to be added to their account. Asked of that one account alone.
-//
-// PLACEHOLDER WORDING. The member-facing text of this question is not yet
-// written; it is to be written together with the two messages Position 189
-// holds. What stands here is plain and provisional.
 function Attach({ count }: { count: number }) {
   const one = count === 1
   return (
     <div className="sync-attach">
       <p className="entry-confirm">
-        This browser holds {count} {one ? 'wine' : 'wines'} from before the update.
-        Add {one ? 'it' : 'them'} to your account?
+        This browser holds {count} {one ? 'wine' : 'wines'} that are not in your account.
+        Add {one ? 'it' : 'them'}?
       </p>
       <div className="action-pair">
         <button className="action action-quiet" type="button" onClick={() => offer.decline()}>

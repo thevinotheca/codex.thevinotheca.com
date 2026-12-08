@@ -16,8 +16,8 @@ import type { Backend } from './sync.ts'
 // offline start of the same account.
 //
 // Absence has one representation, null: a cleared field is stored as null,
-// as an unset one is. Composition treats null, absent and the empty string
-// alike as nothing.
+// as an unset one is. Whatever reads a value treats null, absent and the
+// empty string alike as nothing, through isSet below and nowhere else.
 
 export interface Member {
   name: string | null
@@ -30,20 +30,27 @@ export interface ProfileState {
   member?: Member
 }
 
+// Whether a profile value is set: null, absent and the empty string are
+// alike nothing. The one statement of that rule; the composers below and the
+// Account screen's rows all ask it here.
+export function isSet(value: string | null | undefined): value is string {
+  return value !== undefined && value !== null && value !== ''
+}
+
 const COPYRIGHT_YEAR = 'MMXXVI'
 
 // The byline, name · place, or the name alone without a place; nothing at
 // all without a name.
 export function bylineOf(member: Member | undefined): string | undefined {
   const name = member?.name
-  if (!name) return undefined
-  const place = member.place
-  return place ? `${name} · ${place}` : name
+  if (!isSet(name)) return undefined
+  const place = member?.place
+  return isSet(place) ? `${name} · ${place}` : name
 }
 
 export function copyrightOf(member: Member | undefined): string {
   const name = member?.name
-  return name ? `© ${name} · ${COPYRIGHT_YEAR}` : `© ${COPYRIGHT_YEAR}`
+  return isSet(name) ? `© ${name} · ${COPYRIGHT_YEAR}` : `© ${COPYRIGHT_YEAR}`
 }
 
 const cacheKey = (account: string) => `codex.profile:${account}`

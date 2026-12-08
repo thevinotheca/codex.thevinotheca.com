@@ -1,5 +1,6 @@
 import { useReducer, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { isSet } from '../backend/profile.ts'
 import { profile, useProfile } from '../backend/runtime.ts'
 import { entryStore } from '../entries/index.ts'
 import { signOut } from '../session/auth.ts'
@@ -17,13 +18,13 @@ import { exportFile, exportFileName, importEntries, parseExport, type ImportResu
 // identifier the store already holds, deleted ones included. Signing out
 // ends the session, and the shell's gate answers with the sign-in screen.
 
-// A row for the name or the place. An unset value is shown, quietly, as
-// Not set, so a member can see the row is there to fill.
+// A row for the name or the place. An unset value, by profile.ts's isSet, is
+// shown quietly as Not set, so a member can see the row is there to fill.
 function Detail({ term, value }: { term: string; value: string | null | undefined }) {
   return (
     <div className="transfer-count account-detail">
       <dt>{term}</dt>
-      <dd className={value ? undefined : 'account-detail-unset'}>{shown(value)}</dd>
+      <dd className={isSet(value) ? undefined : 'account-detail-unset'}>{shown(value)}</dd>
     </div>
   )
 }
