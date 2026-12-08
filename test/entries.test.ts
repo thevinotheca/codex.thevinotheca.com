@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { openDB } from 'idb'
-import { newEntryId, SCHEMA_VERSION, type EntryDraft } from '../src/entries/entry.ts'
+import { newEntryId, SCHEMA_VERSION, validateFields, type EntryDraft } from '../src/entries/entry.ts'
 import { LocalEntryStore } from '../src/entries/local.ts'
 import { exportFile, importEntries, parseExport } from '../src/account/transfer.ts'
 
@@ -61,14 +61,51 @@ test('createEntry and getEntry', async () => {
   await store.close()
 })
 
+// The validation messages, each as the member would read it: the form's label
+// and never the key, a whole sentence with its full stop. Written out here
+// rather than taken from the source, so a change to the wording fails.
+const PRODUCER_REQUIRED = 'Producer is required.'
+const VINTAGE_FORM = 'Vintage must be a four-digit year, or NV.'
+const RATING_RANGE = 'Rating must be between 0.0 and 10.0, with one decimal.'
+const DATE_FORM = 'Date tasted must be a real date, written YYYY-MM-DD.'
+
+test('an empty producer reads Producer is required.', () => {
+  assert.throws(() => validateFields(draft({ producer: '' })), { message: PRODUCER_REQUIRED })
+})
+
+test('an empty wine name reads Wine name is required.', () => {
+  assert.throws(() => validateFields(draft({ wine: '' })), { message: 'Wine name is required.' })
+})
+
+test('an empty vintage reads Vintage is required.', () => {
+  assert.throws(() => validateFields(draft({ vintage: '' })), { message: 'Vintage is required.' })
+})
+
+test('an absent rating reads Rating is required.', () => {
+  const fields = draft({ rating: undefined as unknown as number })
+  assert.throws(() => validateFields(fields), { message: 'Rating is required.' })
+})
+
+test('a malformed vintage reads as specified', () => {
+  assert.throws(() => validateFields(draft({ vintage: '19' })), { message: VINTAGE_FORM })
+})
+
+test('a rating out of range reads as specified', () => {
+  assert.throws(() => validateFields(draft({ rating: 10.1 })), { message: RATING_RANGE })
+})
+
+test('a date tasted not a real date reads as specified', () => {
+  assert.throws(() => validateFields(draft({ dateTasted: '2026-02-30' })), { message: DATE_FORM })
+})
+
 test('createEntry validates', async () => {
   const store = new LocalEntryStore({ name: 'validate' })
-  await assert.rejects(store.createEntry(CODEX, draft({ producer: '' })), /producer/)
-  await assert.rejects(store.createEntry(CODEX, draft({ vintage: '19' })), /vintage/)
-  await assert.rejects(store.createEntry(CODEX, draft({ vintage: 'nv' })), /vintage/)
-  await assert.rejects(store.createEntry(CODEX, draft({ rating: 10.1 })), /rating/)
-  await assert.rejects(store.createEntry(CODEX, draft({ rating: -0.1 })), /rating/)
-  await assert.rejects(store.createEntry(CODEX, draft({ rating: 8.55 })), /rating/)
+  await assert.rejects(store.createEntry(CODEX, draft({ producer: '' })), { message: PRODUCER_REQUIRED })
+  await assert.rejects(store.createEntry(CODEX, draft({ vintage: '19' })), { message: VINTAGE_FORM })
+  await assert.rejects(store.createEntry(CODEX, draft({ vintage: 'nv' })), { message: VINTAGE_FORM })
+  await assert.rejects(store.createEntry(CODEX, draft({ rating: 10.1 })), { message: RATING_RANGE })
+  await assert.rejects(store.createEntry(CODEX, draft({ rating: -0.1 })), { message: RATING_RANGE })
+  await assert.rejects(store.createEntry(CODEX, draft({ rating: 8.55 })), { message: RATING_RANGE })
   await store.createEntry(CODEX, draft({ vintage: 'NV', rating: 0 }))
   await store.createEntry(CODEX, draft({ rating: 10 }))
   assert.equal((await store.exportEntries()).length, 2)
@@ -78,11 +115,11 @@ test('createEntry validates', async () => {
 test('createEntry and updateEntry validate dateTasted', async () => {
   const store = new LocalEntryStore({ name: 'validate-date' })
   for (const dateTasted of ['', '2026-1-5', '31/10/2026', '2026-10-31T20:00', '2026-02-30', '2026-13-01']) {
-    await assert.rejects(store.createEntry(CODEX, draft({ dateTasted })), /dateTasted/)
+    await assert.rejects(store.createEntry(CODEX, draft({ dateTasted })), { message: DATE_FORM })
   }
   const created = await store.createEntry(CODEX, draft({ dateTasted: '2024-02-29' }))
   await store.createEntry(CODEX, draft())
-  await assert.rejects(store.updateEntry(created.id, { dateTasted: '29.02.2024' }), /dateTasted/)
+  await assert.rejects(store.updateEntry(created.id, { dateTasted: '29.02.2024' }), { message: DATE_FORM })
   assert.equal((await store.getEntry(created.id))?.dateTasted, '2024-02-29')
   const updated = await store.updateEntry(created.id, { dateTasted: '2026-10-31' })
   assert.equal(updated.dateTasted, '2026-10-31')
@@ -129,7 +166,7 @@ test('updateEntry patches and sets updatedAt', async () => {
   assert.equal(updated.producer, created.producer)
   assert.ok(updated.updatedAt > created.updatedAt)
   assert.deepEqual(await store.getEntry(created.id), updated)
-  await assert.rejects(store.updateEntry(created.id, { vintage: 'old' }), /vintage/)
+  await assert.rejects(store.updateEntry(created.id, { vintage: 'old' }), { message: VINTAGE_FORM })
   await assert.rejects(store.updateEntry('missing', { rating: 1 }))
   await store.close()
 })

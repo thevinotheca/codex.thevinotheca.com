@@ -58,15 +58,29 @@ export function newEntryId(): string {
 
 const REQUIRED = ['producer', 'wine', 'vintage', 'rating'] as const
 
+// Each validated field by the label the wine form gives it, so a message
+// names what the member sees and never the key.
+const LABEL = {
+  producer: 'Producer',
+  wine: 'Wine name',
+  vintage: 'Vintage',
+  rating: 'Rating',
+  dateTasted: 'Date tasted',
+} as const
+
+// The messages are whole sentences, drawn into the form's error line as they
+// stand. They are defensive: the form's own required fields, patterns and
+// date picker stop almost all of this first. Only Producer or Wine name typed
+// as spaces alone reaches the member from the form.
 export function validateFields(fields: EntryFields): void {
   for (const key of REQUIRED) {
     const value = fields[key]
     if (value === undefined || value === null || value === '') {
-      throw new Error(`${key} is required`)
+      throw new Error(`${LABEL[key]} is required.`)
     }
   }
   if (!/^(\d{4}|NV)$/.test(fields.vintage)) {
-    throw new Error('vintage must be a four-digit year or NV')
+    throw new Error(`${LABEL.vintage} must be a four-digit year, or NV.`)
   }
   const { rating } = fields
   if (
@@ -74,7 +88,7 @@ export function validateFields(fields: EntryFields): void {
     !(rating >= 0 && rating <= 10) ||
     Math.round(rating * 10) / 10 !== rating
   ) {
-    throw new Error('rating must be 0.0 to 10.0 with one decimal')
+    throw new Error(`${LABEL.rating} must be between 0.0 and 10.0, with one decimal.`)
   }
   // The Book orders dates as strings, so only YYYY-MM-DD, and a real day.
   const { dateTasted } = fields
@@ -86,6 +100,6 @@ export function validateFields(fields: EntryFields): void {
       new Date(dateTasted).toISOString().slice(0, 10) === dateTasted
     )
   ) {
-    throw new Error('dateTasted must be a date written YYYY-MM-DD')
+    throw new Error(`${LABEL.dateTasted} must be a real date, written YYYY-MM-DD.`)
   }
 }
