@@ -248,14 +248,21 @@ export class LocalEntryStore implements EntryStore {
   }
 
   // What follows is not the seam and no screen reaches it: the EntryStore
-  // interface does not carry it. It is for the synchroniser alone, which has
-  // to read tombstones off the device and write records under the
-  // updatedAt another device gave them.
+  // interface does not carry it. It is for the synchroniser, which has to
+  // read tombstones off the device and write records under the updatedAt
+  // another device gave them, and for the offer of the pre-upgrade record,
+  // which copies that record in and asks which identifiers are held.
 
   // Every record in the codex, tombstones included.
   async readRecords(codex: Codex): Promise<Entry[]> {
     const range = IDBKeyRange.bound([codex, ''], [codex, []])
     return (await this.open()).getAllFromIndex('entries', 'codex', range)
+  }
+
+  // The identifier of every record in the codex, tombstones included.
+  async readIds(codex: Codex): Promise<string[]> {
+    const range = IDBKeyRange.bound([codex, ''], [codex, []])
+    return (await this.open()).getAllKeysFromIndex('entries', 'codex', range)
   }
 
   // Writes each record whose updatedAt is strictly greater than the one the

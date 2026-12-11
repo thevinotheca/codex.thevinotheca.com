@@ -916,6 +916,58 @@ test('with no pre-upgrade database nothing is asked and none is created', async 
   await b.signOut()
 })
 
+// The given records written into the account's own database, as a sign-in
+// before this one would have left them.
+async function held(member: string, records: readonly Entry[]): Promise<void> {
+  const store = new LocalEntryStore({ name: accountDatabase(member) })
+  await store.applyRecords(records)
+  await store.close()
+}
+
+test('a pre-upgrade record the account\'s database already holds entire raises no question, is not claimed, and is deleted', async () => {
+  const { client, control } = standIn()
+  const storage = memoryStorage()
+  const b = browser(client, control, storage)
+  const before = await preUpgradeRecord(b.preUpgrade, 3)
+  const member = account()
+  await held(member, before)
+
+  await b.signIn(member)
+  assert.equal(b.offer.getState().question, undefined)
+  assert.equal(await exists(b.preUpgrade), false)
+  assert.equal(storage.getItem('codex.preUpgrade.account'), null)
+  await b.signOut()
+})
+
+test('a pre-upgrade record the account\'s database lacks is counted by its live entries alone, not by the size of either database', async () => {
+  const { client, control } = standIn()
+  const b = browser(client, control)
+  await preUpgradeRecord(b.preUpgrade, 3)
+  const member = account()
+  const own = new LocalEntryStore({ name: accountDatabase(member) })
+  for (let i = 0; i < 2; i++) await own.createEntry(CODEX, draft())
+  await own.close()
+
+  await b.signIn(member)
+  assert.deepEqual(b.offer.getState().question, { count: 3 })
+  assert.equal(await exists(b.preUpgrade), true)
+  await b.signOut()
+})
+
+test('a pre-upgrade record the account\'s database holds in part is counted by the live entries it lacks', async () => {
+  const { client, control } = standIn()
+  const b = browser(client, control)
+  const before = await preUpgradeRecord(b.preUpgrade, 5)
+  const live = before.filter((e) => e.deletedAt === undefined)
+  const member = account()
+  await held(member, [live[0], live[1], ...before.filter((e) => e.deletedAt !== undefined)])
+
+  await b.signIn(member)
+  assert.deepEqual(b.offer.getState().question, { count: 3 })
+  assert.equal(await exists(b.preUpgrade), true)
+  await b.signOut()
+})
+
 test('accepting a record the server already holds at an equal updatedAt sends nothing', async () => {
   const { client, rows, control, requests } = standIn()
   const b = browser(client, control)
