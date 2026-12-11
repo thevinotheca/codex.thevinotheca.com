@@ -112,7 +112,7 @@ test('an empty book has no pins and no line', () => {
 
 test('the lookup is the carried file less its _source key', () => {
   assert.equal(LOOKUP.has('_source'), false)
-  assert.equal(LOOKUP.size, 65)
+  assert.equal(LOOKUP.size, 66)
 })
 
 test('the carried file wins a collision with the additions, and the additions fill what it lacks', () => {

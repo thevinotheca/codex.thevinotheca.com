@@ -1,8 +1,8 @@
 {
   "_source": {
     "file": "chronicle/codex-vini/regions.json in thevinotheca/thevinotheca.com",
-    "commit": "f4de723",
-    "carried": "2026-11-07",
+    "commit": "3ebab60",
+    "carried": "2026-12-10",
     "rule": "PROJECT.md 4.8",
     "note": "Carried reference data, not the canonical file. Only this _source key is added here; the regions below are the source's own and are not edited in this repository. A change wanted in them is made in the Library and this file re-copied."
   },
@@ -193,6 +193,10 @@
   "South Australia": {
     "lat": -34.9,
     "lng": 138.75
+  },
+  "Margaret River": {
+    "lat": -33.955,
+    "lng": 115.075
   },
   "Central Otago": {
     "lat": -45.03,
