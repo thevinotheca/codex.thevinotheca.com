@@ -225,7 +225,7 @@ function FormScreen({ title, back, children }: {
   children: ReactNode
 }) {
   return (
-    <main className="screen">
+    <main className="screen screen-form">
       <header className="screen-header">
         <Link className="back" to={back.to}>‹ {back.label}</Link>
         <h1 className="screen-title">{title}</h1>

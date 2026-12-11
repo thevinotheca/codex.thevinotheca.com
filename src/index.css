@@ -874,17 +874,25 @@ main.screen {
    Book keeps 40px more than another screen: trailing room after the footer,
    so the page does not end hard against the bottom of the screen. */
 main.screen.screen-book {
+  max-width: 1440px;
   padding-top: env(safe-area-inset-top);
   padding-bottom: calc(env(safe-area-inset-bottom) + 40px + 40px);
 }
 
-/* Above 700 the Book alone grows with the window, to the leaf's own cap;
-   every other screen keeps 780. */
+/* The Book takes the leaf's own cap, and takes it unconditionally rather
+   than inside a width query (PROJECT.md 6.14 Position 230). The query
+   below carries the roomier foot and nothing else. */
 @media (min-width: 701px) {
   main.screen.screen-book {
-    max-width: 1440px;
     padding-bottom: calc(env(safe-area-inset-bottom) + 60px + 40px);
   }
+}
+
+/* Add wine and Edit take the leaf's own cap for the same form, from
+   add_wine.html (PROJECT.md 6.14 Position 230). Account and Sign in keep
+   the 780 of main.screen: short pages with nothing to spread. */
+main.screen.screen-form {
+  max-width: 980px;
 }
 
 /* The page's footer, last on the Book: the motto, then the copyright. */
