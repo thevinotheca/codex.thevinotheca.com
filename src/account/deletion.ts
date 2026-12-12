@@ -15,17 +15,21 @@
 export type MarkAction = 'restore' | 'sign-out' | 'nothing'
 
 // A timestamp as the database and the provider write it, ISO 8601 with up
-// to six fractional digits, as microseconds since the epoch: a JavaScript
-// date keeps milliseconds alone, and two instants within one millisecond are
-// still two. Undefined for anything else.
+// to nine fractional digits, as microseconds since the epoch. The database
+// keeps microseconds; the provider's answer to a sign-in can carry
+// nanoseconds. Both are compared to the microsecond, what the database
+// holds: digits beyond the sixth are dropped, so a sign-in that differs from
+// the mark only there is not later than it. A JavaScript date keeps
+// milliseconds alone, and two instants within one millisecond are still
+// two. Undefined for anything else, ten digits or more included.
 function microseconds(value: unknown): number | undefined {
   if (typeof value !== 'string') return undefined
-  const parts = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)$/.exec(value)
+  const parts = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}(?::?\d{2})?)$/.exec(value)
   if (!parts) return undefined
   const [, whole, fraction = '', zone] = parts
   const seconds = Date.parse(`${whole}${zone === 'Z' || zone.length > 3 ? zone : `${zone}:00`}`)
   if (Number.isNaN(seconds)) return undefined
-  return seconds * 1000 + Number(fraction.padEnd(6, '0'))
+  return seconds * 1000 + Number(fraction.slice(0, 6).padEnd(6, '0'))
 }
 
 // What to do with a session, given the account's mark and the session's last

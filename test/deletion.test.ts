@@ -46,6 +46,27 @@ test('a sign-in one microsecond after the mark is later than it', () => {
   assert.equal(onMark(MARK, '2026-12-12T09:30:00.123457Z'), 'restore')
 })
 
+// The provider's answer to a sign-in can carry nanoseconds; the database
+// keeps microseconds, and the comparison is to the microsecond.
+
+test('a nine-digit sign-in later than the mark restores', () => {
+  assert.equal(onMark(MARK, '2026-12-13T08:00:00.123456789Z'), 'restore')
+})
+
+test('a nine-digit sign-in earlier than the mark signs out', () => {
+  assert.equal(onMark(MARK, '2026-12-01T08:00:00.123456789Z'), 'sign-out')
+})
+
+test('a nine-digit sign-in differing from the mark only beyond the sixth digit is not later, and signs out', () => {
+  assert.equal(onMark(MARK, '2026-12-12T09:30:00.123456999Z'), 'sign-out')
+})
+
+test('a fraction of ten digits or more cannot be read, and decides nothing', () => {
+  for (const lastSignIn of ['2026-12-13T08:00:00.1234567890Z', '2026-12-13T08:00:00.123456789012Z']) {
+    assert.equal(onMark(MARK, lastSignIn), 'nothing', lastSignIn)
+  }
+})
+
 test('instants are compared across zones', () => {
   assert.equal(onMark('2026-12-12T10:30:00+01:00', '2026-12-12T09:30:00.000001Z'), 'restore')
 })
