@@ -15,7 +15,9 @@ import Shell from './session/Shell.tsx'
 //
 // Every route stands behind the shell's gate. Sign-in is a code typed into
 // the gate's own screen, so it returns to no route of its own: the gate lets
-// the session through to whichever route was asked for.
+// the session through to whichever route was asked for. The invitation
+// screen is the gate's too, drawn at /invitation when there is no session;
+// with a session that address goes to the Book. Neither is a route here.
 
 // The retired Entry screen's address, kept by bookmarks and history, opens
 // the wine's panel on the Book in its place. It draws nothing of its own and

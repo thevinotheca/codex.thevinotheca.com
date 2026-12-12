@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { requestCode, verifyCode } from './auth.ts'
 import Challenge, { type Check } from './Challenge.tsx'
+import { INVITATION_PATH } from './gate.ts'
+import { REDEMPTION_MESSAGES } from './redemption.ts'
 import { SIGN_IN_MESSAGES, type SignInState } from './states.ts'
 
 // The sign-in screen, in two steps: an address and a request for a code;
@@ -14,11 +17,15 @@ import { SIGN_IN_MESSAGES, type SignInState } from './states.ts'
 // is the same for every address, and so is told apart from the provider's
 // outcomes without disclosing anything. Each request spends its token, and
 // the widget is remounted for the next.
+//
+// An address handed over by the invitation screen, on acceptance, fills the
+// field, with a line above the form saying the account is ready. It is held
+// in memory alone, and no code is requested for it.
 
 const CHALLENGE_FAILED = 'The check before sending a code did not complete. Try it again.'
 
-function SignIn() {
-  const [email, setEmail] = useState('')
+function SignIn({ accepted }: { accepted?: string }) {
+  const [email, setEmail] = useState(accepted ?? '')
   const [step, setStep] = useState<'address' | 'code'>('address')
   const [state, setState] = useState<SignInState | undefined>()
   const [busy, setBusy] = useState(false)
@@ -77,6 +84,10 @@ function SignIn() {
         screen says the same either way — that is deliberate, and not a fault.
       </p>
 
+      {step === 'address' && accepted !== undefined && (
+        <p className="book-line">{REDEMPTION_MESSAGES.accepted}</p>
+      )}
+
       {step === 'address' ? (
         <form className="entry-form" onSubmit={send}>
           <div className="form-required">
@@ -91,6 +102,10 @@ function SignIn() {
           <div aria-live="polite">
             {check.kind === 'failed' && <p className="book-line">{CHALLENGE_FAILED}</p>}
           </div>
+
+          <ul className="screen-links">
+            <li><Link to={INVITATION_PATH}>Have an invitation code? Enter it here.</Link></li>
+          </ul>
 
           <nav className="screen-actions">
             {check.kind === 'failed' && (

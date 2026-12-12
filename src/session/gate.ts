@@ -17,3 +17,20 @@ export function decide(status: SessionStatus): GateDecision {
       return 'through'
   }
 }
+
+// The invitation screen is the one address the gate itself serves. With no
+// session, /invitation draws it and every other address draws sign-in; with
+// a session, /invitation goes to the Book, replacing itself. The router
+// tolerates a trailing slash, and so does this.
+
+export const INVITATION_PATH = '/invitation'
+
+export type GateScreen = 'hold' | 'sign-in' | 'invitation' | 'through' | 'to-book'
+
+export function screenAt(status: SessionStatus, path: string): GateScreen {
+  const invitation = path === INVITATION_PATH || path === `${INVITATION_PATH}/`
+  const decision = decide(status)
+  if (decision === 'sign-in') return invitation ? 'invitation' : 'sign-in'
+  if (decision === 'through') return invitation ? 'to-book' : 'through'
+  return 'hold'
+}

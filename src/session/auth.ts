@@ -1,4 +1,6 @@
 import { backend } from '../backend/client.ts'
+import { FunctionsHttpError } from '@supabase/supabase-js'
+import { stateOfRedemption, type RedemptionState } from './redemption.ts'
 import {
   stateOfRequest,
   stateOfSession,
@@ -7,7 +9,8 @@ import {
   type SignInState,
 } from './states.ts'
 
-// Every call the application makes to the provider's sign-in, in one place.
+// Every call the application makes to the provider's sign-in, and the one
+// that redeems an invitation, in one place.
 // The request carries no parameter restricting the code to an existing user:
 // registration is refused by the provider's own setting alone. It carries no
 // redirect target either: what the mail holds is a code, not a link, and
@@ -39,6 +42,26 @@ export async function verifyCode(email: string, token: string): Promise<SignInSt
   try {
     const { error } = await backend.auth.verifyOtp({ email, token, type: 'email' })
     return stateOfVerification(error)
+  } catch {
+    return 'unavailable'
+  }
+}
+
+// Redeeming an invitation creates the account and no session; signing in
+// follows as for any member. The client returns an answer outside 2xx as an
+// error holding the unread response, whose body carries the code that names
+// the answer. A relay fault, a failed fetch and a success whose body does
+// not parse are no answer from the function. Nothing here logs the code.
+export async function redeemInvitation(code: string, address: string, token: string): Promise<RedemptionState> {
+  try {
+    const { error, response } = await backend.functions.invoke('redeem-invitation', {
+      body: { code, address, token },
+    })
+    if (!error) return stateOfRedemption(response ? { status: response.status, body: undefined } : undefined)
+    if (!(error instanceof FunctionsHttpError)) return stateOfRedemption(undefined)
+    const answer: Response = error.context
+    const body: unknown = await answer.json().catch(() => undefined)
+    return stateOfRedemption({ status: answer.status, body })
   } catch {
     return 'unavailable'
   }
