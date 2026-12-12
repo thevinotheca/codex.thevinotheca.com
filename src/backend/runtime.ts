@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { syncedStore } from '../entries/index.ts'
-import { onSession } from '../session/auth.ts'
+import { DELETION_MESSAGES } from '../account/deletion.ts'
+import { onSession, signOut } from '../session/auth.ts'
+import { notices } from '../session/notices.ts'
 import { Accounts, PRE_UPGRADE } from './accounts.ts'
 import { backend } from './client.ts'
 import { storedConsent } from './consent.ts'
@@ -30,7 +32,16 @@ const afterCallback = () => new Promise<void>((r) => setTimeout(r, 0))
 const accounts = new Accounts(syncedStore.device, synchroniser, offer, afterCallback)
 
 // The member's name and place, for the Book's byline. Not synchronised.
-export const profile = new Profile(backend, () => window.localStorage, afterCallback)
+// Where the account carries a deletion mark, a restoration is told on the
+// Book, and a device not signed in since the mark is signed out, this device
+// alone, with its line on the sign-in screen.
+export const profile = new Profile(backend, () => window.localStorage, afterCallback, {
+  restored: () => notices.restored(),
+  stale: () => {
+    notices.leaving(DELETION_MESSAGES.stale)
+    void signOut()
+  },
+})
 
 // Called before the application renders, so this listener is registered
 // before the shell's and, on a sign-in, the store is pointed at the
@@ -38,10 +49,12 @@ export const profile = new Profile(backend, () => window.localStorage, afterCall
 export function startSynchronisation(): () => void {
   const request = () => void synchroniser.request()
   const offWrite = syncedStore.onWrite(request)
-  const offSession = onSession((state) => {
+  const offSession = onSession((state, lastSignIn) => {
     const account = state.status === 'present' ? state.id : undefined
+    if (account === undefined) notices.seen()
+    else notices.arrived()
     void accounts.changed(account)
-    void profile.changed(account)
+    void profile.changed(account, lastSignIn)
   })
   window.addEventListener('online', request)
   return () => {

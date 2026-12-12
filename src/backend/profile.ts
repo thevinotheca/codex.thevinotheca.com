@@ -1,3 +1,4 @@
+import { onMark } from '../account/deletion.ts'
 import type { Backend } from './sync.ts'
 
 // The member's own profile: the name and the place the Book's byline and
@@ -18,6 +19,16 @@ import type { Backend } from './sync.ts'
 // Absence has one representation, null: a cleared field is stored as null,
 // as an unset one is. Whatever reads a value treats null, absent and the
 // empty string alike as nothing, through isSet below and nowhere else.
+//
+// The read takes the account's deletion mark with the two fields, and the
+// session's last sign-in comes with the account. Where a mark stands, what
+// is done is deletion.ts's decision: a later sign-in restores the account,
+// and the restoration is reported to `marks`; a device not signed in since
+// is handed to `marks` to be signed out. A restoration that fails is tried
+// again when a session next appears. An account with no mark is read as
+// before and nothing more is sent for it. The mark is never written: Save
+// names the two fields alone, and the update returns those two. Here too
+// is the request for deletion, which reports the moment it returns.
 
 export interface Member {
   name: string | null
@@ -57,6 +68,16 @@ const cacheKey = (account: string) => `codex.profile:${account}`
 
 const COLUMNS = 'display_name,location'
 
+// The read alone takes the mark; Save's update does not name it.
+const READ = `${COLUMNS},deletion_requested_at`
+
+// What a session with a mark leads to, beyond this module: the account
+// restored, to be told on the Book; or this device to be signed out.
+export interface Marks {
+  restored(): void
+  stale(): void
+}
+
 // A field as it is stored: trimmed, and null where nothing is left.
 function stored(value: string): string | null {
   const trimmed = value.trim()
@@ -75,13 +96,15 @@ export class Profile {
   private readonly client: Backend
   private readonly storage: () => Storage
   private readonly defer: () => Promise<void>
+  private readonly marks: Marks
 
   // `defer` is waited on before the client is used: the provider calls back
   // while holding its session lock.
-  constructor(client: Backend, storage: () => Storage, defer: () => Promise<void>) {
+  constructor(client: Backend, storage: () => Storage, defer: () => Promise<void>, marks: Marks) {
     this.client = client
     this.storage = storage
     this.defer = defer
+    this.marks = marks
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -96,11 +119,12 @@ export class Profile {
     for (const listener of this.listeners) listener()
   }
 
-  // The account whose session is present, or undefined for none. Called
-  // from the provider's callback, which repeats itself for one session; the
-  // same account again does nothing. Never rejects: a profile that cannot be
-  // read leaves what the cache gave, or nothing.
-  async changed(account: string | undefined): Promise<void> {
+  // The account whose session is present, or undefined for none, with the
+  // session's last sign-in as the provider gives it. Called from the
+  // provider's callback, which repeats itself for one session; the same
+  // account again does nothing. Never rejects: a profile that cannot be read
+  // leaves what the cache gave, or nothing.
+  async changed(account: string | undefined, lastSignIn?: string): Promise<void> {
     if (account === this.current) return
     this.current = account
     if (account === undefined) {
@@ -113,15 +137,46 @@ export class Profile {
       await this.defer()
       if (this.current !== account) return
       const writes = this.writes
-      const { data, error } = await this.client.from('profiles').select(COLUMNS).eq('user_id', account)
+      const { data, error } = await this.client.from('profiles').select(READ).eq('user_id', account)
       if (error) throw error
       const row = data[0]
-      if (row === undefined || this.current !== account || this.writes !== writes) return
-      const member = { name: text(row.display_name), place: text(row.location) }
-      this.writeCache(account, member)
-      this.set({ member })
+      if (row === undefined || this.current !== account) return
+      if (this.writes === writes) {
+        const member = { name: text(row.display_name), place: text(row.location) }
+        this.writeCache(account, member)
+        this.set({ member })
+      }
+      await this.settle(account, row.deletion_requested_at, lastSignIn)
     } catch {
       // Left as the cache gave it.
+    }
+  }
+
+  private async settle(account: string, mark: unknown, lastSignIn: string | undefined): Promise<void> {
+    switch (onMark(mark, lastSignIn)) {
+      case 'restore': {
+        const { data, error } = await this.client.rpc('restore_account')
+        if (!error && data === true && this.current === account) this.marks.restored()
+        return
+      }
+      case 'sign-out':
+        this.marks.stale()
+        return
+      case 'nothing':
+        return
+    }
+  }
+
+  // The request for the member's own account to be deleted: the moment the
+  // database returns, from which the account may be destroyed, or undefined
+  // where the request failed and nothing was changed. Never rejects.
+  async requestDeletion(): Promise<{ at: unknown } | undefined> {
+    if (this.current === undefined) return undefined
+    try {
+      const { data, error } = await this.client.rpc('request_account_deletion')
+      return error ? undefined : { at: data }
+    } catch {
+      return undefined
     }
   }
 

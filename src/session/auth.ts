@@ -20,9 +20,11 @@ import {
 
 export type { SessionState }
 
-export function onSession(listener: (state: SessionState) => void): () => void {
+// The listener is given, beside the state, the session's last sign-in as the
+// provider records it, which account deletion's rule is read against.
+export function onSession(listener: (state: SessionState, lastSignIn?: string) => void): () => void {
   const { data } = backend.auth.onAuthStateChange((_event, session) => {
-    listener(stateOfSession(session))
+    listener(stateOfSession(session), session?.user.last_sign_in_at)
   })
   return () => data.subscription.unsubscribe()
 }
@@ -69,7 +71,24 @@ export async function redeemInvitation(code: string, address: string, token: str
 
 // Sign out ends the session on this device only. The client removes it
 // before asking the provider to revoke it, so this never waits on the
-// network; signing out everywhere would be a different control.
+// network; signing out everywhere is the control below.
 export async function signOut(): Promise<void> {
   await backend.auth.signOut({ scope: 'local' })
+}
+
+// After a deletion request, every session the account holds is ended, on
+// every device: the global scope, stated here rather than left to the
+// client's default. The client asks the provider first and keeps this
+// device's session where the provider cannot be reached, so this device is
+// then signed out alone; a device elsewhere left signed in is signed out
+// when a session next appears on it, its last sign-in being earlier than
+// the mark.
+export async function signOutEverywhere(): Promise<void> {
+  try {
+    const { error } = await backend.auth.signOut({ scope: 'global' })
+    if (!error) return
+  } catch {
+    // This device is signed out below.
+  }
+  await signOut()
 }

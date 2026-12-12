@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { DELETION_MESSAGES } from '../account/deletion.ts'
 import { bylineOf, copyrightOf } from '../backend/profile.ts'
 import { offer, useOffer, useProfile, useSync } from '../backend/runtime.ts'
 import type { Entry } from '../entries/index.ts'
+import { useNotices } from '../session/notices.ts'
 import { COLOUR_LABELS, colourOf, type Colour } from '../reference/grapes.ts'
 import {
   DEFAULT_SORT,
@@ -362,6 +364,7 @@ function Book() {
   // request for them.
   const { member } = useProfile()
   const byline = bylineOf(member)
+  const { restored } = useNotices()
   const [entries, setEntries] = useState<Entry[]>()
   const [failed, setFailed] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
@@ -443,6 +446,9 @@ function Book() {
         </nav>
       </header>
 
+      {/* Once, after a sign-in has restored an account set to be deleted;
+          the shell lets it go when the member leaves the Book. */}
+      {restored && <p className="sync-line" role="status">{DELETION_MESSAGES.restored}</p>}
       {sync.phase !== 'idle' && <p className="sync-line" role="status">{SYNC_LINES[sync.phase]}</p>}
       {question && <Attach count={question.count} />}
 

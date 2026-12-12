@@ -37,12 +37,15 @@ export type Database = {
         Update: EntryUpdate
         Relationships: []
       }
-      // The member's own profile, read and written by profile.ts alone.
+      // The member's own profile, read and written by profile.ts alone. The
+      // deletion mark is read and never written: the database refuses an
+      // update naming it, and Update does not name it.
       profiles: {
         Row: {
           user_id: string
           display_name: string | null
           location: string | null
+          deletion_requested_at: string | null
           created_at: string
         }
         Insert: never
@@ -54,7 +57,18 @@ export type Database = {
       }
     }
     Views: Record<never, never>
-    Functions: Record<never, never>
+    // The two procedures of account deletion, called by profile.ts alone,
+    // each for the signed-in member's own account.
+    Functions: {
+      request_account_deletion: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      restore_account: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+    }
   }
 }
 

@@ -1121,6 +1121,12 @@ button.action:disabled {
   color: var(--ink-muted);
 }
 
+/* Delete account, the last thing on Account: the full width below Import
+   and Export, at the pair's own gap. */
+.account-delete {
+  margin-top: 12px;
+}
+
 .transfer-file {
   display: none;
 }

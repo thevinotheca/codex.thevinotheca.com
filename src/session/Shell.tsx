@@ -4,6 +4,7 @@ import { onSession, type SessionState } from './auth.ts'
 import { SessionContext } from './context.ts'
 import { screenAt } from './gate.ts'
 import Invitation from './Invitation.tsx'
+import { notices, useNotices } from './notices.ts'
 import SignIn from './SignIn.tsx'
 
 // The shell: the session state, and the gate in front of every route. It
@@ -12,13 +13,21 @@ import SignIn from './SignIn.tsx'
 //
 // With no session the gate draws sign-in, or at /invitation the invitation
 // screen. An accepted invitation's address is held here, in memory alone,
-// and handed to sign-in at /; it is let go when a session arrives.
+// and handed to sign-in at /; it is let go when a session arrives. Account
+// deletion's line for sign-in is handed over the same way, from notices.ts,
+// and the Book's notice of a restoration is let go once the member moves
+// to another screen.
 
 function Shell({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionState>({ status: 'unknown' })
   const [accepted, setAccepted] = useState<string | undefined>()
+  const { signIn: notice } = useNotices()
   const { pathname } = useLocation()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    if (pathname !== '/') notices.seen()
+  }, [pathname])
 
   useEffect(
     () =>
@@ -40,7 +49,7 @@ function Shell({ children }: { children: ReactNode }) {
       {screen === 'through' ? (
         children
       ) : screen === 'sign-in' ? (
-        <SignIn accepted={accepted} />
+        <SignIn accepted={accepted} notice={notice} />
       ) : screen === 'invitation' ? (
         <Invitation onAccepted={handOver} />
       ) : screen === 'to-book' ? (

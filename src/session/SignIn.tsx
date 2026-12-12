@@ -21,10 +21,14 @@ import { SIGN_IN_MESSAGES, type SignInState } from './states.ts'
 // An address handed over by the invitation screen, on acceptance, fills the
 // field, with a line above the form saying the account is ready. It is held
 // in memory alone, and no code is requested for it.
+//
+// A line from account deletion, handed over by the shell when a request or
+// a mark has ended the session, stands in the same place, held in memory
+// alone as the address is.
 
 const CHALLENGE_FAILED = 'The check before sending a code did not complete. Try it again.'
 
-function SignIn({ accepted }: { accepted?: string }) {
+function SignIn({ accepted, notice }: { accepted?: string; notice?: string }) {
   const [email, setEmail] = useState(accepted ?? '')
   const [step, setStep] = useState<'address' | 'code'>('address')
   const [state, setState] = useState<SignInState | undefined>()
@@ -87,6 +91,8 @@ function SignIn({ accepted }: { accepted?: string }) {
       {step === 'address' && accepted !== undefined && (
         <p className="book-line">{REDEMPTION_MESSAGES.accepted}</p>
       )}
+
+      {step === 'address' && notice !== undefined && <p className="book-line">{notice}</p>}
 
       {step === 'address' ? (
         <form className="entry-form" onSubmit={send}>

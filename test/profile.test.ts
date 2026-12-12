@@ -9,7 +9,9 @@ import type { Backend, Database } from '../src/backend/sync.ts'
 // only its fetch replaced. The stand-in holds one row per member, created
 // with both fields null as the sign-up trigger creates it, and answers each
 // request with the requesting member's row alone, as profiles_select_own and
-// profiles_update_own do. A member can read and update; nothing else.
+// profiles_update_own do. A member can read and update, and call the two
+// procedures of account deletion for their own row; nothing else. An update
+// naming the deletion mark is refused, as the database refuses it.
 
 interface Sent {
   method: string
@@ -25,12 +27,32 @@ interface Control {
   matchNothing: boolean
 }
 
+// The moment the stand-in's request_account_deletion returns.
+const DESTROYABLE_FROM = '2027-01-11T09:30:00.123456+00:00'
+
 function standIn(members: string[]) {
-  const rows = new Map(members.map((m) => [m, { user_id: m, display_name: null as string | null, location: null as string | null }]))
+  const rows = new Map(members.map((m) => [m, {
+    user_id: m,
+    display_name: null as string | null,
+    location: null as string | null,
+    deletion_requested_at: null as string | null,
+  }]))
   const requests: Sent[] = []
   const control: Control = { member: members[0], refuse: new Set(), matchNothing: false }
 
   function handle(method: string, url: URL, body: unknown): { status: number; body?: unknown } {
+    const own = rows.get(control.member)
+    if (method === 'POST' && url.pathname === '/rest/v1/rpc/restore_account') {
+      if (!own) return { status: 401 }
+      const stood = own.deletion_requested_at !== null
+      own.deletion_requested_at = null
+      return { status: 200, body: stood }
+    }
+    if (method === 'POST' && url.pathname === '/rest/v1/rpc/request_account_deletion') {
+      if (!own) return { status: 401 }
+      own.deletion_requested_at ??= '2026-12-12T09:30:00.123456+00:00'
+      return { status: 200, body: DESTROYABLE_FROM }
+    }
     if (url.pathname !== '/rest/v1/profiles') return { status: 404 }
     const params = url.searchParams
     const allowed: Record<string, string[]> = { GET: ['select', 'user_id'], PATCH: ['select', 'user_id'] }
@@ -40,7 +62,9 @@ function standIn(members: string[]) {
     }
     const wanted = params.get('user_id')
     if (wanted === null || !wanted.startsWith('eq.')) return { status: 400, body: { message: 'no user_id filter' } }
-    const own = rows.get(control.member)
+    if (method === 'PATCH' && Object.keys(body as object).some((c) => c !== 'display_name' && c !== 'location')) {
+      return { status: 403, body: { message: 'permission denied' } }
+    }
     const hit = own && own.user_id === wanted.slice(3) ? [own] : []
     const select = (params.get('select') ?? '*').split(',')
     const project = (r: Record<string, unknown>) => Object.fromEntries(select.map((c) => [c, r[c]]))
@@ -85,17 +109,23 @@ function memoryStorage(): Storage {
   }
 }
 
-// One browser profile: one storage area, and the profile module over it.
+// One browser profile: one storage area, and the profile module over it,
+// with what it reports of a deletion mark counted.
 function browser(members: string[], storage: Storage = memoryStorage()) {
   const server = standIn(members)
-  const profile = new Profile(server.client, () => storage, async () => {})
+  const marked = { restored: 0, stale: 0 }
+  const profile = new Profile(server.client, () => storage, async () => {}, {
+    restored: () => void (marked.restored += 1),
+    stale: () => void (marked.stale += 1),
+  })
   return {
     ...server,
     storage,
     profile,
-    signIn(account: string) {
+    marked,
+    signIn(account: string, lastSignIn?: string) {
       server.control.member = account
-      return profile.changed(account)
+      return profile.changed(account, lastSignIn)
     },
     signOut() {
       return profile.changed(undefined)
@@ -259,4 +289,70 @@ test('saving transforms nothing inside the value', async () => {
   await b.signIn('a')
   await b.profile.save('Ana  Novak', 'Ljubljana')
   assert.equal(b.rows.get('a')!.display_name, 'Ana  Novak')
+})
+
+// Account deletion, as profile.ts carries it out. Which way a mark goes is
+// deletion.ts's decision and is tested there; here, what each way sends and
+// reports.
+
+const MARK = '2026-12-12T09:30:00.123456+00:00'
+const BEFORE = '2026-12-01T08:00:00.000000Z'
+const AFTER = '2026-12-13T08:00:00.000000Z'
+const rpcs = (requests: Sent[]) => requests.filter((r) => r.url.pathname.startsWith('/rest/v1/rpc/'))
+
+test('a mark with a later sign-in restores the account and reports it', async () => {
+  const b = browser(['a'])
+  b.rows.get('a')!.deletion_requested_at = MARK
+  await b.signIn('a', AFTER)
+  assert.equal(b.rows.get('a')!.deletion_requested_at, null)
+  assert.equal(b.marked.restored, 1)
+})
+
+test('a mark with no sign-in since hands the device to be signed out, and restores nothing', async () => {
+  const b = browser(['a'])
+  b.rows.get('a')!.deletion_requested_at = MARK
+  await b.signIn('a', BEFORE)
+  assert.equal(b.marked.stale, 1)
+  assert.equal(rpcs(b.requests).length, 0)
+})
+
+test('an account with no mark sends nothing beyond its read, and reports nothing', async () => {
+  const b = browser(['a'])
+  await b.signIn('a', AFTER)
+  assert.deepEqual(b.requests.map((r) => r.method), ['GET'])
+  assert.deepEqual(b.marked, { restored: 0, stale: 0 })
+})
+
+test('a failed restoration reports nothing, and is tried when a session next appears', async () => {
+  const b = browser(['a'])
+  b.rows.get('a')!.deletion_requested_at = MARK
+  b.control.refuse.add('POST')
+  await b.signIn('a', AFTER)
+  assert.equal(b.marked.restored, 0)
+  await b.signOut()
+  b.control.refuse.delete('POST')
+  await b.signIn('a', AFTER)
+  assert.equal(b.marked.restored, 1)
+})
+
+test('Save names the two fields alone, neither in the update nor in what it returns', async () => {
+  const b = browser(['a'])
+  await b.signIn('a')
+  assert.equal(await b.profile.save('Ana Novak', 'Ljubljana'), true)
+  const patch = b.requests.find((r) => r.method === 'PATCH')!
+  assert.deepEqual(Object.keys(patch.body as object).sort(), ['display_name', 'location'])
+  assert.equal(patch.url.searchParams.get('select'), 'display_name,location')
+})
+
+test('a deletion request returns the moment the database gives', async () => {
+  const b = browser(['a'])
+  await b.signIn('a')
+  assert.deepEqual(await b.profile.requestDeletion(), { at: DESTROYABLE_FROM })
+})
+
+test('a deletion request that fails returns nothing', async () => {
+  const b = browser(['a'])
+  await b.signIn('a')
+  b.control.refuse.add('POST')
+  assert.equal(await b.profile.requestDeletion(), undefined)
 })
