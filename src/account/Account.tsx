@@ -1,5 +1,5 @@
 import { useReducer, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { isSet } from '../backend/profile.ts'
 import { profile, useProfile } from '../backend/runtime.ts'
 import { entryStore } from '../entries/index.ts'
@@ -25,10 +25,14 @@ import { exportFile, exportFileName, importEntries, parseExport, type ImportResu
 // panel's Delete does, with the day thirty days ahead; Cancel returns the
 // screen as it was and sends nothing. Confirmed, the request is sent; one
 // that fails is said in the question, and nothing has changed. One that
-// succeeds hands sign-in its line, with the day the database returned, and
-// signs out on every device. The device's store of entries is left as it
-// is, for the restoration that a sign-in makes. Every sentence and every
-// date is deletion.ts's.
+// succeeds hands sign-in its line, with the day the database returned,
+// signs out on every device, and moves the address to the Book's,
+// replacing this one, as the invitation hand-over does: sign-in is drawn at
+// /, and the sign-in that follows lands on the Book, where a restoration is
+// told. The move follows the sign-out, so the Book is not drawn while the
+// provider is asked; the router's navigate still acts once this screen has
+// gone. The device's store of entries is left as it is, for the restoration
+// that a sign-in makes. Every sentence and every date is deletion.ts's.
 
 // A row for the name or the place. An unset value, by profile.ts's isSet, is
 // shown quietly as Not set, so a member can see the row is there to fill.
@@ -44,6 +48,7 @@ function Detail({ term, value }: { term: string; value: string | null | undefine
 function Account() {
   const { email } = useSession()
   const { member } = useProfile()
+  const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [block, dispatch] = useReducer(details, SHOWING)
   const [result, setResult] = useState<ImportResult>()
@@ -70,6 +75,7 @@ function Account() {
     }
     notices.leaving(DELETION_MESSAGES.requested(dayOf(deletionDay(answer.at, sent))))
     await signOutEverywhere()
+    navigate('/', { replace: true })
   }
 
   async function save(event: FormEvent) {
