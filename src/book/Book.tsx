@@ -425,7 +425,7 @@ function Book() {
         <a className="back" href="https://thevinotheca.com/chronicle/">‹ The Library</a>
         <div className="book-title-row">
           <div className="book-brand">
-            <h1 className="book-masthead-title">The <em>Book</em></h1>
+            <h1 className="book-masthead-title">Codex <em>Vini</em></h1>
             <div className="book-masthead-subtitle">A Codex of Vinotheca</div>
             <div className="book-masthead-motto">❧ <em>in vino, cognitio</em> ❧</div>
           </div>

@@ -96,7 +96,7 @@ export function isFiltered(f: Filters): boolean {
 }
 
 // The sort row: eight fields, each toggling its direction. A field opens in
-// the direction the leaf opens it in. The Book opens at rating descending.
+// the direction the leaf opens it in. The Book opens at date tasted, newest first.
 
 export const SORT_FIELDS = ['producer', 'wine', 'vintage', 'region', 'country', 'grape', 'rating', 'tasted'] as const
 
@@ -120,7 +120,7 @@ export const OPENING: Record<SortField, Direction> = {
   tasted: 'desc',
 }
 
-export const DEFAULT_SORT: Sort = { field: 'rating', direction: OPENING.rating }
+export const DEFAULT_SORT: Sort = { field: 'tasted', direction: OPENING.tasted }
 
 // The active field reverses; another field opens in its own direction.
 export function nextSort(sort: Sort, field: SortField): Sort {

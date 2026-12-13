@@ -159,17 +159,18 @@ test('a bound counts as filtering, and the sort is not a filter', () => {
   assert.equal('sort' in NO_FILTERS, false)
 })
 
-test('the Book opens at rating descending, and a field opens in the leaf\'s direction', () => {
-  assert.deepEqual(DEFAULT_SORT, RATING_DOWN)
+test('the Book opens at date tasted, newest first, and a field opens in the leaf\'s direction', () => {
+  assert.deepEqual(DEFAULT_SORT, { field: 'tasted', direction: 'desc' })
   // A numeric field opens descending, a text field ascending.
   assert.deepEqual(nextSort(DEFAULT_SORT, 'vintage'), { field: 'vintage', direction: 'desc' })
   assert.deepEqual(nextSort(DEFAULT_SORT, 'producer'), { field: 'producer', direction: 'asc' })
-  assert.deepEqual(nextSort(DEFAULT_SORT, 'tasted'), { field: 'tasted', direction: 'desc' })
+  assert.deepEqual(nextSort(DEFAULT_SORT, 'rating'), RATING_DOWN)
   // The active field reverses, and reverses back.
   const once = nextSort({ field: 'producer', direction: 'asc' }, 'producer')
   assert.deepEqual(once, { field: 'producer', direction: 'desc' })
   assert.deepEqual(nextSort(once, 'producer'), { field: 'producer', direction: 'asc' })
-  assert.deepEqual(nextSort(DEFAULT_SORT, 'rating'), RATING_UP)
+  assert.deepEqual(nextSort(DEFAULT_SORT, 'tasted'), { field: 'tasted', direction: 'asc' })
+  assert.deepEqual(nextSort(RATING_DOWN, 'rating'), RATING_UP)
 })
 
 test('a field other than rating orders with rating descending beneath it', () => {
