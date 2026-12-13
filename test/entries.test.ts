@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { openDB } from 'idb'
-import { newEntryId, SCHEMA_VERSION, validateFields, type EntryDraft } from '../src/entries/entry.ts'
+import { localToday, newEntryId, SCHEMA_VERSION, validateFields, type EntryDraft } from '../src/entries/entry.ts'
 import { LocalEntryStore } from '../src/entries/local.ts'
 import { exportFile, importEntries, parseExport } from '../src/account/transfer.ts'
 
@@ -68,6 +68,7 @@ const PRODUCER_REQUIRED = 'Producer is required.'
 const VINTAGE_FORM = 'Vintage must be a four-digit year, or NV.'
 const RATING_RANGE = 'Rating must be between 0.0 and 10.0, with one decimal.'
 const DATE_FORM = 'Date tasted must be a real date, written YYYY-MM-DD.'
+const DATE_FUTURE = 'Date tasted cannot be in the future.'
 
 test('an empty producer reads Producer is required.', () => {
   assert.throws(() => validateFields(draft({ producer: '' })), { message: PRODUCER_REQUIRED })
@@ -109,6 +110,26 @@ test('createEntry validates', async () => {
   await store.createEntry(CODEX, draft({ vintage: 'NV', rating: 0 }))
   await store.createEntry(CODEX, draft({ rating: 10 }))
   assert.equal((await store.exportEntries()).length, 2)
+  await store.close()
+})
+
+test('a date tasted after today is refused, and today itself is taken', () => {
+  assert.throws(() => validateFields(draft({ dateTasted: '2026-12-14' }), '2026-12-13'), { message: DATE_FUTURE })
+  validateFields(draft({ dateTasted: '2026-12-13' }), '2026-12-13')
+  validateFields(draft({ dateTasted: '2026-12-12' }), '2026-12-13')
+})
+
+test('today is read in the member\'s own time zone', () => {
+  assert.equal(localToday(new Date(2026, 0, 5, 23, 59)), '2026-01-05')
+  assert.equal(localToday(new Date(2026, 11, 31, 0, 0)), '2026-12-31')
+})
+
+test('createEntry and updateEntry refuse a date tasted in the future', async () => {
+  const store = new LocalEntryStore({ name: 'validate-future' })
+  await assert.rejects(store.createEntry(CODEX, draft({ dateTasted: '2999-01-01' })), { message: DATE_FUTURE })
+  const created = await store.createEntry(CODEX, draft({ dateTasted: '2024-02-29' }))
+  await assert.rejects(store.updateEntry(created.id, { dateTasted: '2999-01-01' }), { message: DATE_FUTURE })
+  assert.equal((await store.getEntry(created.id))?.dateTasted, '2024-02-29')
   await store.close()
 })
 

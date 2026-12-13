@@ -68,11 +68,17 @@ const LABEL = {
   dateTasted: 'Date tasted',
 } as const
 
+// Today in the member's own time zone, YYYY-MM-DD.
+export function localToday(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 // The messages are whole sentences, drawn into the form's error line as they
 // stand. They are defensive: the form's own required fields, patterns and
 // date picker stop almost all of this first. Only Producer or Wine name typed
 // as spaces alone reaches the member from the form.
-export function validateFields(fields: EntryFields): void {
+export function validateFields(fields: EntryFields, today: string = localToday()): void {
   for (const key of REQUIRED) {
     const value = fields[key]
     if (value === undefined || value === null || value === '') {
@@ -101,5 +107,9 @@ export function validateFields(fields: EntryFields): void {
     )
   ) {
     throw new Error(`${LABEL.dateTasted} must be a real date, written YYYY-MM-DD.`)
+  }
+  // A tasting has happened: no day after the member's own today.
+  if (dateTasted !== undefined && dateTasted > today) {
+    throw new Error(`${LABEL.dateTasted} cannot be in the future.`)
   }
 }

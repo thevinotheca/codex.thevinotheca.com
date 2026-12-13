@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import {
   CODEX,
   entryStore,
+  localToday,
   newEntryId,
   type DistinctField,
   type Entry,
@@ -22,13 +23,6 @@ import { COLOUR_LABELS, COLOURS, colourOf } from '../reference/grapes.ts'
 
 type Values = Record<keyof EntryFields, string>
 
-// Today in the member's own time zone, YYYY-MM-DD.
-function today(): string {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
 function valuesOf(entry?: Entry): Values {
   return {
     producer: entry?.producer ?? '',
@@ -39,7 +33,7 @@ function valuesOf(entry?: Entry): Values {
     colour: entry?.colour ?? '',
     country: entry?.country ?? '',
     region: entry?.region ?? '',
-    dateTasted: entry ? (entry.dateTasted ?? '') : today(),
+    dateTasted: entry ? (entry.dateTasted ?? '') : localToday(),
   }
 }
 
@@ -200,6 +194,7 @@ function EntryForm({ entry }: { entry?: Entry }) {
             type="date"
             name="dateTasted"
             value={values.dateTasted}
+            max={localToday()}
             onChange={(e) => set('dateTasted')(e.target.value)}
           />
         </label>
