@@ -516,7 +516,11 @@ function Book() {
       {entries && <CollectionSection entries={entries} />}
 
       <footer className="page-footer">
-        <div className="footer-motto">❧ <em>in vino, cognitio</em> ❧</div>
+        <div className="footer-motto">
+          <span className="footer-fleuron">❧</span>
+          <span><em>in vino, cognitio</em></span>
+          <span className="footer-fleuron">❧</span>
+        </div>
         <div className="footer-copyright">{copyrightOf(member)}</div>
       </footer>
 

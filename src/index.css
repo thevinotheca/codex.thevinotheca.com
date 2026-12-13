@@ -2,17 +2,17 @@
    vinotheca.css supply the palette, the paper and the grain. */
 
 /* The codex palette, under Position 133; placed here rather than in the
-   carried file under Position 141. Four of these override values the
-   carried file declares — --rule, --ink, --ink-soft, --ink-faint. Three
-   are additions it does not declare — --rule-soft, --wine-tint, --gold.
-   --border and --ink-muted are aliases declared in the carried file and
-   resolve to the values below without being redeclared here. */
+   carried file under Position 141. One of these overrides a value the
+   carried file declares — --rule, the pale line between the rows of a
+   table. Four are additions it does not declare — --rule-soft,
+   --rule-deco, --wine-tint, --gold. The three text colours are the
+   carried file's own, the same on every leaf of the site (Position 269),
+   and are not redeclared here. --border and --ink-muted are aliases
+   declared in the carried file. */
 :root {
   --rule: #E6DED1;
   --rule-soft: #F0E8DB;
-  --ink: #1C1A18;
-  --ink-soft: #55504A;
-  --ink-faint: #8A837C;
+  --rule-deco: #C8B998;
   --wine-tint: #F5E8EB;
   --gold: #A37B3D;
 }
@@ -737,7 +737,7 @@ main.screen {
   }
 
   .filter-panel .field select {
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'><path d='M0 0L4 5L8 0Z' fill='%238A837C'/></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'><path d='M0 0L4 5L8 0Z' fill='%236B6158'/></svg>");
     background-repeat: no-repeat;
     background-position: right 10px center;
     padding-right: 24px;
@@ -897,34 +897,46 @@ main.screen.screen-form {
 
 /* The page's footer, last on the Book: the motto, then the copyright. */
 
+/* The footer is set as the site's one footer is (Position 270): the motto
+   between two fleurons, and the rights line in small spaced capitals. A
+   member's book carries no links, and its rights line names the member. */
 .page-footer {
-  margin-top: 80px;
-  padding: 44px 24px 36px;
+  margin-top: 120px;
+  padding-top: 50px;
   text-align: center;
-  border-top: 1px solid var(--rule-soft);
+  border-top: 1px solid var(--rule-deco);
 }
 
 .footer-motto {
-  margin-bottom: 26px;
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-bottom: 40px;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 19px;
   font-weight: 400;
-  letter-spacing: 0.01em;
+  line-height: 1.65;
+  letter-spacing: 0.06em;
   color: var(--wine);
 }
 
-.footer-copyright {
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
+.footer-motto em { font-style: italic; }
+
+.footer-fleuron {
+  font-family: 'EB Garamond', Georgia, serif;
+  font-size: 20px;
+  letter-spacing: normal;
+  opacity: 0.8;
 }
 
-@media (max-width: 700px) {
-  .page-footer { margin-top: 50px; padding: 32px 16px 28px; }
-  .footer-motto { font-size: 18px; margin-bottom: 20px; }
+.footer-copyright {
+  font-family: 'IM Fell English SC', serif;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: 0.25em;
+  color: var(--ink-faint);
 }
 
 /* A screen's own actions, held at the foot of the screen. There is no
