@@ -4,6 +4,11 @@ import type { Entry } from '../entries/entry.ts'
 // crosses the seam. Every option is a value present in the member's own
 // entries; a country narrows the regions offered to those recorded under
 // it. The panel narrows and the sort orders what remains.
+//
+// The Book's selects name one country, grape or colour; the atlas's chips
+// name several. Both are honoured and the page keeps them as one choice:
+// the wine must fall under one of the values chosen, whichever control
+// chose them.
 
 export interface Filters {
   search: string
@@ -16,6 +21,11 @@ export interface Filters {
   ratingMax: string
   vintageMin: string
   vintageMax: string
+  // The chips: any number of each, and the rating buckets by key.
+  countries: string[]
+  grapes: string[]
+  colours: string[]
+  ratings: string[]
 }
 
 export const NO_FILTERS: Filters = {
@@ -28,6 +38,90 @@ export const NO_FILTERS: Filters = {
   ratingMax: '',
   vintageMin: '',
   vintageMax: '',
+  countries: [],
+  grapes: [],
+  colours: [],
+  ratings: [],
+}
+
+// The three fields a select and a set of chips share, each with the key of
+// its set.
+export const SHARED = { country: 'countries', grape: 'grapes', colour: 'colours' } as const
+
+export type Shared = keyof typeof SHARED
+
+// Every value chosen for a field, by the select or by the chips.
+export function chosen(f: Filters, field: Shared): string[] {
+  const set = f[SHARED[field]]
+  return f[field] && !set.includes(f[field]) ? [f[field], ...set] : set
+}
+
+// What the select shows: the one value chosen, or nothing where none or
+// several are.
+export function single(f: Filters, field: Shared): string {
+  const values = chosen(f, field)
+  return values.length === 1 ? values[0] : ''
+}
+
+// The select names one value, or none, and replaces whatever was chosen.
+export function choose(f: Filters, field: Shared, value: string): Filters {
+  return { ...f, [field]: value, [SHARED[field]]: [] }
+}
+
+// A chip adds its value to those chosen, or takes it away.
+export function toggle(f: Filters, field: Shared, value: string): Filters {
+  const values = chosen(f, field)
+  const next = values.includes(value) ? values.filter((v) => v !== value) : [...values, value]
+  return { ...f, [field]: '', [SHARED[field]]: next }
+}
+
+export function toggleRating(f: Filters, key: string): Filters {
+  const next = f.ratings.includes(key) ? f.ratings.filter((k) => k !== key) : [...f.ratings, key]
+  return { ...f, ratings: next }
+}
+
+// The rating chips: one for each rating in the record, to the tenth, highest
+// first. A record with more than ten keeps the nine highest and gathers the
+// rest under the last chip, as the published leaf does with its own.
+export const UNDER = 'under'
+const OWN = 9
+
+export interface Bucket {
+  key: string
+  label: string
+  count: number
+}
+
+const tenth = (rating: number) => (Math.round(rating * 10) / 10).toFixed(1)
+
+function gathered(entries: Entry[]): { own: string[]; rest: string | undefined } {
+  const values = [...new Set(entries.map((e) => tenth(e.rating)))].sort((a, b) => Number(b) - Number(a))
+  return values.length <= OWN + 1 ? { own: values, rest: undefined } : { own: values.slice(0, OWN), rest: values[OWN] }
+}
+
+function bucketKey(rating: number, own: string[]): string {
+  const key = tenth(rating)
+  return own.includes(key) ? key : UNDER
+}
+
+export function ratingBuckets(entries: Entry[]): Bucket[] {
+  const { own, rest } = gathered(entries)
+  const counts = new Map<string, number>()
+  for (const e of entries) {
+    const key = bucketKey(e.rating, own)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const buckets = own.map((key) => ({ key, label: key, count: counts.get(key) ?? 0 }))
+  if (rest !== undefined) buckets.push({ key: UNDER, label: `≤ ${rest}`, count: counts.get(UNDER) ?? 0 })
+  return buckets
+}
+
+// A chip's values with how many wines carry each, the most recorded first
+// and equal counts by name.
+export function countsOf(values: (string | undefined)[]): [string, number][] {
+  const counts = new Map<string, number>()
+  for (const value of values) if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 }
 
 export interface Options {
@@ -70,9 +164,17 @@ function within(value: number, min: number | undefined, max: number | undefined)
   return (min === undefined || value >= min) && (max === undefined || value <= max)
 }
 
+const among = (values: string[], value: string | undefined) =>
+  values.length === 0 || (value !== undefined && values.includes(value))
+
 // While either vintage bound is set, a wine whose vintage is NV is excluded,
-// as the leaf excludes it.
+// as the leaf excludes it. The rating chips are read against the record
+// given, which is the whole of it.
 export function filterEntries(entries: Entry[], f: Filters): Entry[] {
+  const countries = chosen(f, 'country')
+  const grapes = chosen(f, 'grape')
+  const colours = chosen(f, 'colour')
+  const own = f.ratings.length ? gathered(entries).own : []
   const search = key(f.search)
   const ratingMin = bound(f.ratingMin)
   const ratingMax = bound(f.ratingMax)
@@ -82,17 +184,21 @@ export function filterEntries(entries: Entry[], f: Filters): Entry[] {
   return entries.filter(
     (e) =>
       (!search || SEARCHED.some((field) => e[field] && key(e[field]).includes(search))) &&
-      (!f.country || e.country === f.country) &&
-      (!f.grape || e.grape === f.grape) &&
+      among(countries, e.country) &&
+      among(grapes, e.grape) &&
       (!f.region || e.region === f.region) &&
-      (!f.colour || e.colour === f.colour) &&
+      among(colours, e.colour) &&
+      (f.ratings.length === 0 || f.ratings.includes(bucketKey(e.rating, own))) &&
       within(e.rating, ratingMin, ratingMax) &&
       (!vintageBounded || (e.vintage !== 'NV' && within(Number(e.vintage), vintageMin, vintageMax))),
   )
 }
 
 export function isFiltered(f: Filters): boolean {
-  return (Object.keys(NO_FILTERS) as (keyof Filters)[]).some((k) => f[k] !== NO_FILTERS[k])
+  return (Object.keys(NO_FILTERS) as (keyof Filters)[]).some((k) => {
+    const value = f[k]
+    return typeof value === 'string' ? value !== '' : value.length > 0
+  })
 }
 
 // The sort row: eight fields, each toggling its direction. A field opens in

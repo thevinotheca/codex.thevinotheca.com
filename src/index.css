@@ -1152,58 +1152,241 @@ label.action {
   pointer-events: none;
 }
 
-/* The Atlas: the map edge to edge inside the safe-area insets, and its
-   chrome floating over the tiles on paper of its own, so that it reads over
-   land, settlement and water alike. */
+/* The atlas, a section of the Book's page, on the leaf's own grid: a panel
+   of chips 280px wide beside the map above 1100, and one above the other
+   below it. At 700 and below the map comes first, a little over half the
+   screen tall, and the panel follows at its full length. */
 
-main.atlas {
-  position: fixed;
-  inset: 0;
-  background: var(--paper);
+.explore {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
 }
 
+.atlas-panel {
+  order: 2;
+  min-width: 0;
+  background: var(--paper-raised);
+  border: 1px solid var(--border);
+}
+
+.atlas-box {
+  order: 1;
+  position: relative;
+  min-width: 0;
+  height: 55vh;
+  min-height: 360px;
+  overflow: hidden;
+  background: var(--paper-raised);
+  border: 1px solid var(--border);
+}
+
+/* The map sits beneath the wine's panel and the page's own controls: its
+   stacking is kept to itself. */
 .atlas-map {
-  position: absolute;
-  top: env(safe-area-inset-top);
-  right: env(safe-area-inset-right);
-  bottom: env(safe-area-inset-bottom);
-  left: env(safe-area-inset-left);
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
   background: var(--paper-deep);
 }
 
-.atlas-chip {
-  position: absolute;
-  z-index: 1000;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  margin: 0;
-  padding: 0 16px;
-  max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px);
-  font-size: 15px;
-  background: var(--paper-raised);
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  box-shadow: 0 1px 4px rgb(31 26 22 / 0.25);
+@media (min-width: 701px) {
+  .atlas-panel {
+    order: 1;
+    max-height: 500px;
+    overflow-y: auto;
+  }
+
+  .atlas-box {
+    order: 2;
+    height: 500px;
+    min-height: 0;
+  }
 }
 
-.atlas-back {
-  top: calc(env(safe-area-inset-top) + 12px);
-  left: calc(env(safe-area-inset-left) + 12px);
-  color: var(--wine);
-  text-decoration: none;
+@media (min-width: 1101px) {
+  .explore {
+    grid-template-columns: 280px minmax(0, 1fr);
+    height: 680px;
+  }
+
+  .atlas-panel { max-height: none; }
+  .atlas-box { height: auto; }
+}
+
+.atlas-filter {
+  padding: 18px 22px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.atlas-filter:last-child { border-bottom: none; }
+
+.atlas-filter-label {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* The search keeps the entry form's size at phone width, at which a phone
+   does not zoom into it, and takes the leaf's own above it. */
+.atlas-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-family: var(--sans);
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.atlas-search:focus { border-color: var(--wine); }
+.atlas-search::placeholder { color: var(--ink-faint); }
+
+@media (min-width: 701px) {
+  .atlas-search {
+    min-height: 0;
+    font-size: 13px;
+  }
+}
+
+.chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 4px 10px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  cursor: pointer;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-.atlas-back:active {
-  color: var(--wine-dark);
+/* A finger needs more to land on than the leaf's chip gives it. */
+@media (hover: none) and (pointer: coarse) {
+  .chip-grid { gap: 8px; }
+
+  .chip {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
 }
 
+@media (hover: hover) {
+  .chip:hover {
+    color: var(--wine);
+    border-color: var(--wine);
+  }
+}
+
+.chip[aria-pressed='true'],
+.chip[aria-pressed='true']:hover {
+  color: #fff;
+  background: var(--wine);
+  border-color: var(--wine);
+}
+
+.chip-count {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.chip-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.chip-rating {
+  justify-content: center;
+  min-width: 42px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.reset-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 22px;
+  font-size: 11.5px;
+  color: var(--wine);
+  background: var(--wine-tint);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.reset-bar-button {
+  flex: none;
+  margin: 0;
+  padding: 3px 10px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wine);
+  background: none;
+  border: 1px solid var(--wine);
+  border-radius: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .reset-bar-button {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+}
+
+@media (hover: hover) {
+  .reset-bar-button:hover {
+    color: #fff;
+    background: var(--wine);
+  }
+}
+
+/* The wines showing that the map cannot place, on paper of its own over
+   the tiles, clear of the zoom control. */
 .atlas-unplaced {
-  top: calc(env(safe-area-inset-top) + 64px);
-  left: calc(env(safe-area-inset-left) + 12px);
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
+  margin: 0;
+  padding: 5px 10px;
+  font-size: 11.5px;
   color: var(--ink-soft);
+  background: var(--paper-raised);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 4px rgb(31 26 22 / 0.25);
 }
 
 /* A pin by the wine's colour; one whose grape resolves to none in a

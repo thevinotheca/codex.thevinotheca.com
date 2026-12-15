@@ -1,13 +1,12 @@
-import { Navigate, Route, Routes, useParams } from 'react-router'
+import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-router'
 import Account from './account/Account.tsx'
-import Atlas from './atlas/Atlas.tsx'
 import Book from './book/Book.tsx'
 import { EditEntry, NewEntry } from './form/EntryForm.tsx'
 import Shell from './session/Shell.tsx'
 
 // The Book is the landing place and the hub. Every screen carries a back
-// control to its parent in its header, save the Atlas, which is full screen
-// and floats its back control over the map.
+// control to its parent in its header. The atlas is a section of the Book's
+// page and has no screen of its own.
 //
 // The Book's own parent is the Library, which is a different deployment, so
 // its control and the sign-in screen's are plain anchors rather than router
@@ -27,13 +26,20 @@ function EntryAddress() {
   return <Navigate to={`/?wine=${id}`} replace />
 }
 
+// The retired Atlas screen's address, with or without a wine, opens the
+// Book at its atlas in the same way.
+function AtlasAddress() {
+  const [search] = useSearchParams()
+  return <Navigate to={`/?atlas=${search.get('wine') ?? ''}`} replace />
+}
+
 function App() {
   return (
     <Shell>
       <Routes>
         <Route path="/" element={<Book />} />
         <Route path="/account" element={<Account />} />
-        <Route path="/atlas" element={<Atlas />} />
+        <Route path="/atlas" element={<AtlasAddress />} />
         <Route path="/entries/new" element={<NewEntry />} />
         <Route path="/entries/:id" element={<EntryAddress />} />
         <Route path="/entries/:id/edit" element={<EditEntry />} />

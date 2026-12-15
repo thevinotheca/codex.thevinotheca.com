@@ -13,6 +13,8 @@ import {
   nextSort,
   NO_FILTERS,
   optionsOf,
+  choose,
+  single,
   SORT_FIELDS,
   sortEntries,
   statsOf,
@@ -22,6 +24,7 @@ import {
   type SortField,
 } from './filter.ts'
 import { readBook } from './read.ts'
+import AtlasSection from '../atlas/AtlasSection.tsx'
 import CollectionSection from '../collection/Collection.tsx'
 import WineModal from './WineModal.tsx'
 
@@ -34,8 +37,8 @@ const FROM_BOOK = { fromBook: true }
 // ordered; the panel works over the whole of it. Laid out as the published
 // leaf lays out its page: the masthead, the stats row, then the book under
 // its section head — the filters standing open, the results line, and the
-// list under its sort row — then the collection under its own, and the
-// footer last.
+// list under its sort row — then the atlas and the collection, each under
+// its own, and the footer last.
 
 // A row as a record: producer, then the wine, then vintage, region and
 // country on one line, then the grape with its colour. The rating stands at
@@ -163,7 +166,11 @@ function Panel({ filters, setFilters, clear, options, extent, generation }: {
   extent: ReturnType<typeof extentOf>
   generation: number
 }) {
-  const set = (k: keyof Filters) => (value: string) => setFilters({ ...filters, [k]: value })
+  type Typed = 'search' | 'region' | 'ratingMin' | 'ratingMax' | 'vintageMin' | 'vintageMax'
+  const set = (k: Typed) => (value: string) => setFilters({ ...filters, [k]: value })
+  // A select names one value and replaces whatever the chips had chosen;
+  // it shows a value only where exactly one is chosen.
+  const pick = (k: 'country' | 'grape' | 'colour') => (value: string) => setFilters(choose(filters, k, value))
   const escape = (e: KeyboardEvent) => e.key === 'Escape' && clear()
 
   return (
@@ -180,16 +187,16 @@ function Panel({ filters, setFilters, clear, options, extent, generation }: {
           enterKeyHint="search"
         />
       </label>
-      <Choice label="Country" value={filters.country} onChange={set('country')}>
+      <Choice label="Country" value={single(filters, 'country')} onChange={pick('country')}>
         {any(options.country)}
       </Choice>
-      <Choice label="Grape / Category" value={filters.grape} onChange={set('grape')}>
+      <Choice label="Grape / Category" value={single(filters, 'grape')} onChange={pick('grape')}>
         {any(options.grape)}
       </Choice>
       <Choice label="Region" value={filters.region} onChange={set('region')}>
         {any(options.region)}
       </Choice>
-      <Choice label="Colour" value={filters.colour} onChange={set('colour')}>
+      <Choice label="Colour" value={single(filters, 'colour')} onChange={pick('colour')}>
         {any(options.colour, (c) => COLOUR_LABELS[c as Colour] ?? c)}
       </Choice>
       <Range label="Rating">
@@ -401,11 +408,18 @@ function Book() {
     else navigate('/', { replace: true })
   }
 
-  const options = useMemo(() => optionsOf(entries ?? [], filters.country), [entries, filters.country])
+  // The atlas, where the address names it: ?atlas=<id> for a wine's pin,
+  // ?atlas= for the section alone.
+  const atlasFocus = search.get('atlas')
+
+  // The regions offered are those of the one country chosen; with none or
+  // several chosen, every region is.
+  const country = single(filters, 'country')
+  const options = useMemo(() => optionsOf(entries ?? [], country), [entries, country])
 
   // A region not recorded under the chosen country is cleared with it.
   function updateFilters(next: Filters) {
-    const regions = optionsOf(entries ?? [], next.country).region
+    const regions = optionsOf(entries ?? [], single(next, 'country')).region
     setFilters(regions.includes(next.region) ? next : { ...next, region: '' })
   }
   // Reset and Escape clear every filter and leave the sort as it is.
@@ -436,12 +450,10 @@ function Book() {
             </div>
           )}
         </div>
-        {/* Add wine, then the Atlas and Account, moved up from the foot: the
-            Atlas is reachable no other way (Positions 186 and 187). Add is
-            here alone; nothing floats over the Book. */}
+        {/* Add wine and Account. Add is here alone; nothing floats over the
+            Book. The atlas is a section of this page and needs no link. */}
         <nav className="book-masthead-links">
           <Link to="/entries/new">Add wine</Link>
-          <Link to="/atlas">The Atlas</Link>
           <Link to="/account">Account</Link>
         </nav>
       </header>
@@ -509,6 +521,21 @@ function Book() {
             </>
           )}
         </section>
+      )}
+
+      {/* The atlas draws the wines the list shows, and stands only on a
+          record with a wine in it. */}
+      {entries && entries.length > 0 && (
+        <AtlasSection
+          entries={entries}
+          shown={shown}
+          filters={filters}
+          setFilters={updateFilters}
+          clear={clear}
+          focus={atlasFocus}
+          call={atlasFocus === null ? null : location.key}
+          fit={generation}
+        />
       )}
 
       {/* The Collection draws over every entry, never the filtered list

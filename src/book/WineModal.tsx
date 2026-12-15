@@ -161,7 +161,7 @@ function WineModal({ entry, unsynced, onClose, onDeleted }: {
           </div>
           <div className="wine-modal-controls">
             {placed && (
-              <Link className="action action-quiet wine-modal-atlas" to={`/atlas?wine=${entry.id}`}>
+              <Link className="action action-quiet wine-modal-atlas" to={`/?atlas=${entry.id}`} replace>
                 Show on the Atlas
               </Link>
             )}

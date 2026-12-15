@@ -2,14 +2,23 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Entry } from '../src/entries/entry.ts'
 import {
+  chosen,
+  choose,
+  countsOf,
   DEFAULT_SORT,
   filterEntries,
   isFiltered,
   nextSort,
   NO_FILTERS,
   optionsOf,
+  ratingBuckets,
+  single,
   sortEntries,
   statsOf,
+  toggle,
+  toggleRating,
+  UNDER,
+  type Filters,
   type Sort,
 } from '../src/book/filter.ts'
 
@@ -272,4 +281,76 @@ test('a few hundred entries filter and sort within a frame', () => {
   const worst = times[times.length - 1]
   assert.ok(median < 16, `median ${median.toFixed(2)} ms`)
   assert.ok(worst < 50, `worst ${worst.toFixed(2)} ms`)
+})
+
+// The chips: several values of a field at once, kept as one choice with the
+// select that names one.
+
+test('a chip adds its value to those chosen and takes it away again', () => {
+  const france = toggle(NO_FILTERS, 'country', 'France')
+  assert.deepEqual(chosen(france, 'country'), ['France'])
+  const both = toggle(france, 'country', 'Italy')
+  assert.deepEqual(chosen(both, 'country'), ['France', 'Italy'])
+  assert.deepEqual(chosen(toggle(both, 'country', 'France'), 'country'), ['Italy'])
+  assert.equal(isFiltered(france), true)
+  assert.equal(isFiltered(toggle(france, 'country', 'France')), false)
+})
+
+test('the select shows the one value chosen, and nothing where none or several are', () => {
+  const france = toggle(NO_FILTERS, 'country', 'France')
+  assert.equal(single(NO_FILTERS, 'country'), '')
+  assert.equal(single(france, 'country'), 'France')
+  assert.equal(single(toggle(france, 'country', 'Italy'), 'country'), '')
+})
+
+test('the select replaces whatever the chips chose, and a chip keeps what the select chose', () => {
+  const two = toggle(toggle(NO_FILTERS, 'grape', 'Riesling'), 'grape', 'Syrah')
+  assert.deepEqual(chosen(choose(two, 'grape', 'Nebbiolo'), 'grape'), ['Nebbiolo'])
+  assert.deepEqual(chosen(choose(two, 'grape', ''), 'grape'), [])
+  const picked = choose(NO_FILTERS, 'colour', 'red')
+  assert.deepEqual(chosen(toggle(picked, 'colour', 'white'), 'colour'), ['red', 'white'])
+  assert.deepEqual(chosen(toggle(picked, 'colour', 'red'), 'colour'), [])
+})
+
+test('several values of a field keep a wine under any of them; fields still narrow each other', () => {
+  const entries = [
+    entry({ country: 'France', grape: 'Pinot Noir', colour: 'red' }, 1),
+    entry({ country: 'Italy', grape: 'Nebbiolo', colour: 'red' }, 2),
+    entry({ country: 'Austria', grape: 'Riesling', colour: 'white' }, 3),
+    entry({}, 4),
+  ]
+  const ids = (f: Filters) => filterEntries(entries, f).map((e) => e.id)
+  const two = toggle(toggle(NO_FILTERS, 'country', 'France'), 'country', 'Austria')
+  assert.deepEqual(ids(two), [entries[0].id, entries[2].id])
+  assert.deepEqual(ids(toggle(two, 'colour', 'white')), [entries[2].id])
+  // A value from the select and one from a chip are one choice.
+  assert.deepEqual(ids({ ...NO_FILTERS, country: 'Italy', countries: ['France'] }), [entries[0].id, entries[1].id])
+})
+
+test('the rating chips: one for each rating, and past ten the nine highest with the rest gathered', () => {
+  const few = [9.5, 9.5, 8.0, 7.26].map((rating, n) => entry({ rating }, n))
+  assert.deepEqual(ratingBuckets(few), [
+    { key: '9.5', label: '9.5', count: 2 },
+    { key: '8.0', label: '8.0', count: 1 },
+    { key: '7.3', label: '7.3', count: 1 },
+  ])
+  const many = [10, 9.9, 9.8, 9.7, 9.6, 9.5, 9.4, 9.3, 9.2, 9.1, 9.0, 8.9, 9.2].map((rating, n) => entry({ rating }, n))
+  const buckets = ratingBuckets(many)
+  assert.deepEqual(buckets.map((b) => b.label), ['10.0', '9.9', '9.8', '9.7', '9.6', '9.5', '9.4', '9.3', '9.2', '≤ 9.1'])
+  assert.equal(buckets[8].count, 2)
+  assert.equal(buckets[9].count, 3)
+  assert.equal(buckets.reduce((sum, b) => sum + b.count, 0), many.length)
+  const ratings = (f: Filters) => filterEntries(many, f).map((e) => e.rating)
+  assert.deepEqual(ratings(toggleRating(NO_FILTERS, UNDER)), [9.1, 9.0, 8.9])
+  assert.deepEqual(ratings(toggleRating(toggleRating(NO_FILTERS, '9.2'), '10.0')), [10, 9.2, 9.2])
+  assert.deepEqual(toggleRating(toggleRating(NO_FILTERS, '9.2'), '9.2').ratings, [])
+  assert.equal(ratingBuckets([]).length, 0)
+})
+
+test('a chip row counts the wines under each value, the most recorded first', () => {
+  assert.deepEqual(countsOf(['Italy', 'France', undefined, 'France', '', 'Austria']), [
+    ['France', 2],
+    ['Austria', 1],
+    ['Italy', 1],
+  ])
 })
