@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   circleMarker,
   divIcon,
@@ -37,7 +37,8 @@ import { atlasOf, unplacedLine, type Pin } from './pins.ts'
 // The map opens fitted to the record's pins; one pin opens at a regional
 // radius rather than at the street, and none opens at the named default
 // view. Filtering changes the pins and leaves the view where the member put
-// it; Reset fits it again. A wine named in the address, ?atlas=<id>, brings
+// it; Reset fits it again, and so does Whole map, which stands on the map
+// at all times and leaves the filters alone. A wine named in the address, ?atlas=<id>, brings
 // the section into view and opens that wine's cluster and popup.
 //
 // The basemap is CARTO's Positron raster tiles, served under a
@@ -97,7 +98,7 @@ function AtlasMap({ pins, shown, focus, call, fit }: {
   shown: ReadonlySet<string>
   focus: string | null
   call: string | null
-  fit: number
+  fit: string
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<LeafletMap>(null)
@@ -156,13 +157,31 @@ function AtlasMap({ pins, shown, focus, call, fit }: {
     cluster.addLayers([...markersRef.current].filter(([id]) => shown.has(id)).map(([, marker]) => marker))
   }, [pins, shown])
 
+  // What the address asks for, as of the last render, for the fit to read.
+  const focusRef = useRef(focus)
+  useEffect(() => {
+    focusRef.current = focus
+  })
+
   // The fit, over the whole record: as the map opens, when the record
-  // changes, and at Reset.
+  // changes, at Reset and at Whole map. An open popup is closed, since the
+  // fit would bring it back into view.
   useEffect(() => {
     const view = viewRef.current
     if (!view) return
+    view.closePopup()
+    // Where a wine is about to be opened in the same pass, the fit is set
+    // without animation: an animated fit still running would end after the
+    // wine's own view was set, and take the map back from it.
+    const opening = focusRef.current !== null && markersRef.current.has(focusRef.current)
     if (pins.length === 0) view.setView(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom)
-    else view.fitBounds(latLngBounds(pins.map((p) => [p.lat, p.lng])), { padding: [48, 48], maxZoom: PLACE_ZOOM })
+    else {
+      view.fitBounds(latLngBounds(pins.map((p) => [p.lat, p.lng])), {
+        padding: [48, 48],
+        maxZoom: PLACE_ZOOM,
+        animate: !opening,
+      })
+    }
   }, [pins, fit])
 
   // A wine named and showing opens on its own place, unanimated, so the
@@ -247,6 +266,8 @@ function AtlasSection({ entries, shown, filters, setFilters, clear, focus, call,
   fit: number
 }) {
   const sectionRef = useRef<HTMLElement>(null)
+  // Advanced by Whole map; the Book's own count is advanced by Reset.
+  const [whole, setWhole] = useState(0)
   const atlas = useMemo(() => atlasOf(entries, LOOKUP, colourOf), [entries])
   const shownIds = useMemo(() => new Set(shown.map((e) => e.id)), [shown])
 
@@ -376,7 +397,10 @@ function AtlasSection({ entries, shown, filters, setFilters, clear, focus, call,
           </div>
         </aside>
         <div className="atlas-box">
-          <AtlasMap pins={atlas.pins} shown={shownIds} focus={focus || null} call={call} fit={fit} />
+          <AtlasMap pins={atlas.pins} shown={shownIds} focus={focus || null} call={call} fit={`${fit}:${whole}`} />
+          <button className="atlas-whole" type="button" onClick={() => setWhole((n) => n + 1)}>
+            Whole map
+          </button>
           {line && <p className="atlas-unplaced">{line}</p>}
         </div>
       </div>
