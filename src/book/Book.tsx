@@ -24,6 +24,7 @@ import {
   type SortField,
 } from './filter.ts'
 import { readBook } from './read.ts'
+import { SITE_LINKS } from './siteLinks.ts'
 import AtlasSection from '../atlas/AtlasSection.tsx'
 import CollectionSection from '../collection/Collection.tsx'
 import WineModal from './WineModal.tsx'
@@ -548,6 +549,11 @@ function Book() {
           <span><em>in vino, cognitio</em></span>
           <span className="footer-fleuron">❧</span>
         </div>
+        <nav className="footer-links" aria-label="Vinotheca">
+          {SITE_LINKS.map((link) => (
+            <a key={link.label} href={link.href}>{link.label}</a>
+          ))}
+        </nav>
         <div className="footer-copyright">{copyrightOf(member)}</div>
       </footer>
 

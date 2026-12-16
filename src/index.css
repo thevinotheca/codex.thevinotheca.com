@@ -898,8 +898,8 @@ main.screen.screen-form {
 /* The page's footer, last on the Book: the motto, then the copyright. */
 
 /* The footer is set as the site's one footer is (Position 270): the motto
-   between two fleurons, and the rights line in small spaced capitals. A
-   member's book carries no links, and its rights line names the member. */
+   between two fleurons, the site's row of links, and the rights line in
+   small spaced capitals. A member's rights line names the member. */
 .page-footer {
   margin-top: 120px;
   padding-top: 50px;
@@ -928,6 +928,30 @@ main.screen.screen-form {
   font-size: 20px;
   letter-spacing: normal;
   opacity: 0.8;
+}
+
+.footer-links {
+  margin-bottom: 24px;
+  font-family: 'EB Garamond', Georgia, serif;
+  font-size: 14px;
+  line-height: 1.65;
+  text-wrap: balance;
+}
+
+/* The links are written with no space between them, so each is set as a
+   block in the line; the row can then break between two of them. */
+.footer-links a {
+  display: inline-block;
+  margin: 0 14px;
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.footer-links a:hover {
+  color: var(--wine);
+  border-bottom-color: var(--wine);
 }
 
 .footer-copyright {
