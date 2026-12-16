@@ -6,6 +6,7 @@ import { screenAt } from './gate.ts'
 import Invitation from './Invitation.tsx'
 import { notices, useNotices } from './notices.ts'
 import SignIn from './SignIn.tsx'
+import { setMarker } from './marker.ts'
 
 // The shell: the session state, and the gate in front of every route. It
 // draws nothing of its own; each screen carries its own navigation. While
@@ -37,6 +38,9 @@ function Shell({ children }: { children: ReactNode }) {
       }),
     [],
   )
+
+  // The public site is told, yes or no, whether this browser is signed in.
+  useEffect(() => setMarker(session.status), [session.status])
 
   function handOver(address: string) {
     setAccepted(address)
