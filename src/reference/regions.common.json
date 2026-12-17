@@ -2,7 +2,7 @@
  "_source": {
   "note": "The common list of countries and wine regions, each region with one place on the map. The entry form offers these and nothing else, with Other for a region the list lacks; the Atlas places a wine by its region's name. One level: a country, then its regions. Region names are unique across the whole list, the Atlas joining on the name alone.",
   "from": "record: the place the operator's own record already carried for that region, unchanged. wikidata:Q…: the coordinate of that Wikidata entry, read 2026-12-16; Wikidata's data is released under CC0. hand: placed by hand at the town named, Wikidata having no usable entry.",
-  "accepted": "The list was drafted by the assistant and accepted by the operator on 2026-12-16. On 2026-12-17 he set Slovenia at its three wine-growing regions."
+  "accepted": "The list was drafted by the assistant and accepted by the operator on 2026-12-16. On 2026-12-17 he set Slovenia at its three wine-growing regions. The same day, after a reading against the official registers, he added six regions, set Switzerland's sixth at German-speaking Switzerland, and gave Greece its Greek names."
  },
  "countries": {
   "Argentina": [
@@ -34,17 +34,21 @@
   ],
   "Austria": [
    { "name": "Carnuntum", "lat": 48.1113, "lng": 16.8687, "from": "wikidata:Q72811003" },
+   { "name": "Eisenberg", "lat": 47.18, "lng": 16.46, "from": "hand: at Eisenberg an der Pinka" },
    { "name": "Kamptal", "lat": 48.478, "lng": 15.685, "from": "record" },
    { "name": "Kremstal", "lat": 48.4125, "lng": 15.6124, "from": "wikidata:Q21880505 (Krems an der Donau)" },
    { "name": "Leithaberg", "lat": 47.9, "lng": 16.67, "from": "record" },
    { "name": "Mittelburgenland", "lat": 47.5319, "lng": 16.4922, "from": "wikidata:Q131364445" },
    { "name": "Neusiedlersee", "lat": 47.8333, "lng": 16.75, "from": "wikidata:Q6396" },
+   { "name": "Rosalia", "lat": 47.738, "lng": 16.397, "from": "hand: at Mattersburg" },
    { "name": "Südsteiermark", "lat": 46.71, "lng": 15.55, "from": "record" },
    { "name": "Thermenregion", "lat": 48.0271, "lng": 16.2709, "from": "wikidata:Q2419847" },
+   { "name": "Traisental", "lat": 48.349, "lng": 15.744, "from": "hand: at Traismauer" },
    { "name": "Vulkanland Steiermark", "lat": 46.955, "lng": 15.8883, "from": "wikidata:Q672717 (Feldbach)" },
    { "name": "Wachau", "lat": 48.375, "lng": 15.42, "from": "record" },
    { "name": "Wagram", "lat": 48.42, "lng": 15.82, "from": "record" },
    { "name": "Weinviertel", "lat": 48.4779, "lng": 16.5139, "from": "wikidata:Q701613" },
+   { "name": "Weststeiermark", "lat": 46.816, "lng": 15.215, "from": "hand: at Deutschlandsberg" },
    { "name": "Wien", "lat": 48.2083, "lng": 16.3725, "from": "wikidata:Q1741" }
   ],
   "Bosnia and Herzegovina": [
@@ -135,11 +139,11 @@
    { "name": "Württemberg", "lat": 48.7786, "lng": 9.1794, "from": "wikidata:Q159626" }
   ],
   "Greece": [
-   { "name": "Attica", "lat": 38, "lng": 23.8, "from": "wikidata:Q122443" },
-   { "name": "Cephalonia", "lat": 38.265, "lng": 20.5525, "from": "wikidata:Q178488" },
-   { "name": "Crete", "lat": 35.3097, "lng": 24.8933, "from": "wikidata:Q34374" },
-   { "name": "Macedonia", "lat": 40.75, "lng": 22.8997, "from": "wikidata:Q81734" },
-   { "name": "Peloponnese", "lat": 37.4, "lng": 22.3, "from": "wikidata:Q78967" },
+   { "name": "Attiki", "lat": 38, "lng": 23.8, "from": "wikidata:Q122443" },
+   { "name": "Kefalonia", "lat": 38.265, "lng": 20.5525, "from": "wikidata:Q178488" },
+   { "name": "Kriti", "lat": 35.3097, "lng": 24.8933, "from": "wikidata:Q34374" },
+   { "name": "Makedonia", "lat": 40.75, "lng": 22.8997, "from": "wikidata:Q81734" },
+   { "name": "Peloponnisos", "lat": 37.4, "lng": 22.3, "from": "wikidata:Q78967" },
    { "name": "Samos", "lat": 37.75, "lng": 26.8333, "from": "wikidata:Q156882" },
    { "name": "Santorini", "lat": 36.415, "lng": 25.4325, "from": "wikidata:Q129296" },
    { "name": "Thessalia", "lat": 39.55, "lng": 22.4, "from": "record" }
@@ -221,6 +225,7 @@
   ],
   "Portugal": [
    { "name": "Alentejo", "lat": 38, "lng": -8, "from": "wikidata:Q26824" },
+   { "name": "Algarve", "lat": 37.135, "lng": -8.453, "from": "hand: at Lagoa" },
    { "name": "Azores", "lat": 38.624, "lng": -28.031, "from": "wikidata:Q25263" },
    { "name": "Bairrada", "lat": 40.3833, "lng": -8.45, "from": "wikidata:Q9643639" },
    { "name": "Douro", "lat": 41.1657, "lng": -7.5177, "from": "wikidata:Q649738" },
@@ -229,6 +234,7 @@
    { "name": "Madeira", "lat": 32.75, "lng": -16.98, "from": "wikidata:Q30188" },
    { "name": "Setúbal", "lat": 38.5243, "lng": -8.8926, "from": "wikidata:Q1503171" },
    { "name": "Tejo", "lat": 39.2392, "lng": -8.687, "from": "wikidata:Q841323" },
+   { "name": "Trás-os-Montes", "lat": 41.607, "lng": -7.311, "from": "hand: at Valpaços" },
    { "name": "Vinho Verde", "lat": 41.55, "lng": -8.42, "from": "record" }
   ],
   "Romania": [
@@ -286,7 +292,7 @@
   ],
   "Switzerland": [
    { "name": "Geneva", "lat": 46.218, "lng": 6.166, "from": "wikidata:Q11917" },
-   { "name": "Graubünden", "lat": 46.7, "lng": 9.6, "from": "wikidata:Q11925" },
+   { "name": "German-speaking Switzerland", "lat": 47.377, "lng": 8.54, "from": "hand: at Zurich, near the middle of the region" },
    { "name": "Three Lakes", "lat": 46.9903, "lng": 6.9306, "from": "wikidata:Q69345 (Neuchâtel)" },
    { "name": "Ticino", "lat": 46.3167, "lng": 8.8167, "from": "wikidata:Q12724" },
    { "name": "Valais", "lat": 46.275, "lng": 7.5, "from": "wikidata:Q834" },

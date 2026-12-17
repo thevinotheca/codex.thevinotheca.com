@@ -37,10 +37,10 @@ const FOLDED = [
   'Štajerska',
 ]
 
-test('the list holds 41 countries and 243 regions, every region with a place and its source', () => {
+test('the list holds 41 countries and 249 regions, every region with a place and its source', () => {
   assert.equal(countriesOf(LIST).length, 41)
   const regions = Object.values(LIST).flat()
-  assert.equal(regions.length, 243)
+  assert.equal(regions.length, 249)
   for (const r of regions) {
     assert.ok(r.name.trim() === r.name && r.name !== '', r.name)
     assert.ok(Number.isFinite(r.lat) && Math.abs(r.lat) <= 90, r.name)
