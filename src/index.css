@@ -1093,6 +1093,17 @@ button.action:disabled {
   appearance: none;
 }
 
+.field-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.field-note a {
+  color: var(--wine);
+}
+
 .field input:focus,
 .field select:focus {
   outline: 2px solid var(--wine-light);

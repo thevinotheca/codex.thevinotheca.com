@@ -9,17 +9,24 @@ import {
   type Entry,
   type EntryFields,
 } from '../entries/index.ts'
+import { COUNTRIES, regionsIn } from '../reference/common.ts'
 import { COLOUR_LABELS, COLOURS, colourOf } from '../reference/grapes.ts'
+import { OTHER, choiceOf, requestHref } from '../reference/places.ts'
 
 // The entry form: one screen in two modes, new and edit. It writes through
 // the seam alone, and validation is the seam's; the form's own constraints
 // only spare a round trip. The four required fields come first and Save is
 // held at the foot, so on a phone both are in view without scrolling.
 //
-// Autocomplete offers the member's own prior values and accepts anything
-// new. Colour follows the grape until the member chooses one; a grape the
-// catalogue does not know leaves it unset. Region is kept as typed and
-// resolved to nothing.
+// Autocomplete offers the member's own prior values for producer and grape
+// and accepts anything new. Colour follows the grape until the member
+// chooses one; a grape the catalogue does not know leaves it unset.
+//
+// Country and region are chosen from the common list: a country, then one
+// of its regions. Each list ends in Other, which opens a field for a name
+// the list lacks; the wine stores that name as typed and has no place on
+// the map until the list holds it. The stored fields are unchanged: the two
+// names, as text.
 
 type Values = Record<keyof EntryFields, string>
 
@@ -59,7 +66,7 @@ function withoutAbsent(fields: EntryFields): EntryFields {
   ) as unknown as EntryFields
 }
 
-const DISTINCT: DistinctField[] = ['producer', 'grape', 'country', 'region']
+const DISTINCT: DistinctField[] = ['producer', 'grape']
 
 function useDistinct(): Partial<Record<DistinctField, string[]>> {
   const [distinct, setDistinct] = useState<Partial<Record<DistinctField, string[]>>>({})
@@ -87,6 +94,12 @@ function EntryForm({ entry }: { entry?: Entry }) {
   const [colourChosen, setColourChosen] = useState(
     () => !!entry && (entry.colour ?? '') !== (colourOf(entry.grape ?? '') ?? ''),
   )
+  // Other stands chosen where the stored name is not one the list offers,
+  // and from then on until the member chooses a listed one.
+  const [countryOther, setCountryOther] = useState(() => choiceOf(values.country, COUNTRIES) === OTHER)
+  const [regionOther, setRegionOther] = useState(
+    () => choiceOf(values.region, regionsIn(values.country)) === OTHER,
+  )
   const [error, setError] = useState<string>()
   const [saving, setSaving] = useState(false)
 
@@ -99,6 +112,24 @@ function EntryForm({ entry }: { entry?: Entry }) {
       grape,
       colour: colourChosen ? v.colour : (colourOf(grape) ?? ''),
     }))
+  }
+
+  // A country's regions are its own, so choosing another country clears a
+  // region that is not among the new one's; a typed region is kept.
+  function chooseCountry(choice: string) {
+    const other = choice === OTHER
+    setCountryOther(other)
+    setValues((v) => {
+      const country = other ? '' : choice
+      const keeps = regionOther || regionsIn(country).includes(v.region)
+      return { ...v, country, region: keeps ? v.region : '' }
+    })
+  }
+
+  function chooseRegion(choice: string) {
+    const other = choice === OTHER
+    setRegionOther(other)
+    set('region')(other ? '' : choice)
   }
 
   function setColour(colour: string) {
@@ -125,6 +156,11 @@ function EntryForm({ entry }: { entry?: Entry }) {
       setSaving(false)
     }
   }
+
+  // With no listed country chosen there is no list of regions to offer, and
+  // the region is typed.
+  const regions = countryOther ? [] : regionsIn(values.country)
+  const typesRegion = regionOther || regions.length === 0
 
   const text = (key: keyof Values, label: string, list?: DistinctField) => (
     <label className="field">
@@ -186,8 +222,64 @@ function EntryForm({ entry }: { entry?: Entry }) {
             {COLOURS.map((c) => <option key={c} value={c}>{COLOUR_LABELS[c]}</option>)}
           </select>
         </label>
-        {text('country', 'Country', 'country')}
-        {text('region', 'Region', 'region')}
+        <label className="field">
+          <span className="field-label">Country</span>
+          <select
+            name="country"
+            value={countryOther ? OTHER : values.country}
+            onChange={(e) => chooseCountry(e.target.value)}
+          >
+            <option value="" />
+            {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            <option value={OTHER}>{OTHER}</option>
+          </select>
+        </label>
+        {countryOther && (
+          <label className="field">
+            <span className="field-label">Country, as you would name it</span>
+            <input
+              name="country-other"
+              value={values.country}
+              onChange={(e) => set('country')(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="words"
+            />
+          </label>
+        )}
+        {regions.length > 0 && (
+          <label className="field">
+            <span className="field-label">Region</span>
+            <select
+              name="region"
+              value={regionOther ? OTHER : values.region}
+              onChange={(e) => chooseRegion(e.target.value)}
+            >
+              <option value="" />
+              {regions.map((r) => <option key={r} value={r}>{r}</option>)}
+              <option value={OTHER}>{OTHER}</option>
+            </select>
+          </label>
+        )}
+        {typesRegion && (
+          <label className="field">
+            <span className="field-label">
+              {regions.length > 0 ? 'Region, as you would name it' : 'Region'}
+            </span>
+            <input
+              name="region-other"
+              value={values.region}
+              onChange={(e) => set('region')(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="words"
+            />
+          </label>
+        )}
+        {typesRegion && values.region.trim() !== '' && (
+          <p className="field-note">
+            This region is not on the list yet, so the wine will have no place on the map.{' '}
+            <a href={requestHref(values.country, values.region)}>Request this region</a>
+          </p>
+        )}
         <label className="field">
           <span className="field-label">Date tasted</span>
           <input

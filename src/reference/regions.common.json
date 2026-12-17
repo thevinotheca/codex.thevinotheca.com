@@ -1,0 +1,338 @@
+{
+ "_source": {
+  "note": "The common list of countries and wine regions, each region with one place on the map. The entry form offers these and nothing else, with Other for a region the list lacks; the Atlas places a wine by its region's name. One level: a country, then its regions. Region names are unique across the whole list, the Atlas joining on the name alone.",
+  "from": "record: the place the operator's own record already carried for that region, unchanged. wikidata:Q…: the coordinate of that Wikidata entry, read 2026-12-16; Wikidata's data is released under CC0. hand: placed by hand at the town named, Wikidata having no usable entry.",
+  "accepted": "The list was drafted by the assistant and accepted by the operator on 2026-12-16."
+ },
+ "countries": {
+  "Argentina": [
+   { "name": "Mendoza", "lat": -33.3, "lng": -68.8, "from": "record" },
+   { "name": "Neuquén", "lat": -38.9517, "lng": -68.0744, "from": "wikidata:Q44800" },
+   { "name": "Río Negro", "lat": -39.05, "lng": -67.45, "from": "record" },
+   { "name": "Salta", "lat": -24.7833, "lng": -65.4167, "from": "wikidata:Q44803" },
+   { "name": "San Juan", "lat": -30.87, "lng": -68.98, "from": "wikidata:Q44805" }
+  ],
+  "Armenia": [
+   { "name": "Vayots Dzor", "lat": 39.75, "lng": 45.5, "from": "wikidata:Q200124" }
+  ],
+  "Australia": [
+   { "name": "Adelaide Hills", "lat": -34.95, "lng": 138.8833, "from": "wikidata:Q353997" },
+   { "name": "Barossa", "lat": -34.556, "lng": 138.935, "from": "record" },
+   { "name": "Clare Valley", "lat": -33.8833, "lng": 138.6, "from": "wikidata:Q1612687" },
+   { "name": "Coonawarra", "lat": -37.29, "lng": 140.838, "from": "wikidata:Q1129760" },
+   { "name": "Eden Valley", "lat": -34.65, "lng": 139.1, "from": "wikidata:Q5336950" },
+   { "name": "Great Southern", "lat": -35, "lng": 117, "from": "wikidata:Q14935800" },
+   { "name": "Heathcote", "lat": -36.9161, "lng": 144.696, "from": "wikidata:Q5693656" },
+   { "name": "Hunter Valley", "lat": -32.7825, "lng": 151.2975, "from": "wikidata:Q5944605" },
+   { "name": "Margaret River", "lat": -33.955, "lng": 115.075, "from": "record" },
+   { "name": "McLaren Vale", "lat": -35.2194, "lng": 138.544, "from": "wikidata:Q6802082" },
+   { "name": "Mornington Peninsula", "lat": -38.351, "lng": 145.064, "from": "wikidata:Q6913026" },
+   { "name": "Rutherglen", "lat": -36.05, "lng": 146.467, "from": "wikidata:Q7383371" },
+   { "name": "South Australia", "lat": -34.9, "lng": 138.75, "from": "record" },
+   { "name": "Tasmania", "lat": -42, "lng": 147, "from": "wikidata:Q34366" },
+   { "name": "Yarra Valley", "lat": -37.7667, "lng": 145.617, "from": "wikidata:Q8049508" }
+  ],
+  "Austria": [
+   { "name": "Carnuntum", "lat": 48.1113, "lng": 16.8687, "from": "wikidata:Q72811003" },
+   { "name": "Kamptal", "lat": 48.478, "lng": 15.685, "from": "record" },
+   { "name": "Kremstal", "lat": 48.4125, "lng": 15.6124, "from": "wikidata:Q21880505 (Krems an der Donau)" },
+   { "name": "Leithaberg", "lat": 47.9, "lng": 16.67, "from": "record" },
+   { "name": "Mittelburgenland", "lat": 47.5319, "lng": 16.4922, "from": "wikidata:Q131364445" },
+   { "name": "Neusiedlersee", "lat": 47.8333, "lng": 16.75, "from": "wikidata:Q6396" },
+   { "name": "Südsteiermark", "lat": 46.71, "lng": 15.55, "from": "record" },
+   { "name": "Thermenregion", "lat": 48.0271, "lng": 16.2709, "from": "wikidata:Q2419847" },
+   { "name": "Vulkanland Steiermark", "lat": 46.955, "lng": 15.8883, "from": "wikidata:Q672717 (Feldbach)" },
+   { "name": "Wachau", "lat": 48.375, "lng": 15.42, "from": "record" },
+   { "name": "Wagram", "lat": 48.42, "lng": 15.82, "from": "record" },
+   { "name": "Weinviertel", "lat": 48.4779, "lng": 16.5139, "from": "wikidata:Q701613" },
+   { "name": "Wien", "lat": 48.2083, "lng": 16.3725, "from": "wikidata:Q1741" }
+  ],
+  "Bosnia and Herzegovina": [
+   { "name": "Herzegovina", "lat": 43.4769, "lng": 17.815, "from": "wikidata:Q189863" }
+  ],
+  "Brazil": [
+   { "name": "Serra Gaúcha", "lat": -29.1683, "lng": -51.1794, "from": "wikidata:Q16486085" }
+  ],
+  "Bulgaria": [
+   { "name": "Danubian Plain", "lat": 43.25, "lng": 25.3333, "from": "wikidata:Q1241026" },
+   { "name": "Struma Valley", "lat": 41.5681, "lng": 23.2823, "from": "wikidata:Q331566 (Sandanski)" },
+   { "name": "Thracian Valley", "lat": 42.1421, "lng": 24.7415, "from": "wikidata:Q459 (Plovdiv)" }
+  ],
+  "Canada": [
+   { "name": "Niagara Peninsula", "lat": 43, "lng": -79.5, "from": "wikidata:Q1147919" },
+   { "name": "Nova Scotia", "lat": 45, "lng": -63, "from": "wikidata:Q1952" },
+   { "name": "Okanagan Valley", "lat": 49.7478, "lng": -119.7172, "from": "wikidata:Q1812222" },
+   { "name": "Prince Edward County", "lat": 44, "lng": -77.25, "from": "wikidata:Q385085" }
+  ],
+  "Chile": [
+   { "name": "Aconcagua Valley", "lat": -32.7507, "lng": -70.7251, "from": "wikidata:Q187802 (San Felipe)" },
+   { "name": "Bío-Bío Valley", "lat": -36.7728, "lng": -73.0631, "from": "wikidata:Q2170" },
+   { "name": "Cachapoal Valley", "lat": -34.1654, "lng": -70.7398, "from": "wikidata:Q4582 (Rancagua)" },
+   { "name": "Casablanca Valley", "lat": -33.3167, "lng": -71.4167, "from": "wikidata:Q3742 (Casablanca)" },
+   { "name": "Colchagua Valley", "lat": -34.64, "lng": -71.37, "from": "hand: Santa Cruz" },
+   { "name": "Curicó Valley", "lat": -34.9854, "lng": -71.2394, "from": "wikidata:Q13030 (Curicó)" },
+   { "name": "Elqui Valley", "lat": -30.0167, "lng": -70.7, "from": "wikidata:Q201007 (Vicuña)" },
+   { "name": "Itata Valley", "lat": -36.7333, "lng": -72.4667, "from": "wikidata:Q56109 (Quillón)" },
+   { "name": "Limarí Valley", "lat": -30.6031, "lng": -71.203, "from": "wikidata:Q51060 (Ovalle)" },
+   { "name": "Maipo Valley", "lat": -33.7, "lng": -70.7, "from": "record" },
+   { "name": "Maule Valley", "lat": -35.5255, "lng": -71.6872, "from": "wikidata:Q17078441" }
+  ],
+  "China": [
+   { "name": "Ningxia", "lat": 38.4665, "lng": 106.2706, "from": "wikidata:Q57448" },
+   { "name": "Shandong", "lat": 36.4, "lng": 118.4, "from": "wikidata:Q43407" },
+   { "name": "Xinjiang", "lat": 43.8253, "lng": 87.6138, "from": "wikidata:Q34800" },
+   { "name": "Yunnan", "lat": 25.0494, "lng": 102.7089, "from": "wikidata:Q43194" }
+  ],
+  "Croatia": [
+   { "name": "Croatian Uplands", "lat": 46.3083, "lng": 16.3389, "from": "wikidata:Q743502" },
+   { "name": "Dalmatia", "lat": 43.8128, "lng": 16.2188, "from": "wikidata:Q528042" },
+   { "name": "Istria", "lat": 45.3, "lng": 13.8, "from": "record" },
+   { "name": "Slavonia", "lat": 45.42, "lng": 18.1, "from": "record" }
+  ],
+  "Cyprus": [
+   { "name": "Limassol", "lat": 34.6789, "lng": 33.0439, "from": "wikidata:Q59150" },
+   { "name": "Paphos", "lat": 34.7768, "lng": 32.4197, "from": "wikidata:Q59133" }
+  ],
+  "Czechia": [
+   { "name": "Bohemia", "lat": 49.8333, "lng": 14.3333, "from": "wikidata:Q39193" },
+   { "name": "Moravia", "lat": 49.5, "lng": 17, "from": "wikidata:Q43266" }
+  ],
+  "France": [
+   { "name": "Alsace", "lat": 48.218, "lng": 7.357, "from": "record" },
+   { "name": "Beaujolais", "lat": 46.15, "lng": 4.7, "from": "record" },
+   { "name": "Bordeaux", "lat": 44.837, "lng": -0.579, "from": "record" },
+   { "name": "Burgundy", "lat": 47.054, "lng": 4.838, "from": "record" },
+   { "name": "Champagne", "lat": 49.043, "lng": 4.024, "from": "record" },
+   { "name": "Corsica", "lat": 42.15, "lng": 9.0833, "from": "wikidata:Q14112" },
+   { "name": "Jura", "lat": 46.8715, "lng": 5.9134, "from": "wikidata:Q1713793" },
+   { "name": "Languedoc", "lat": 43.6667, "lng": 3.1667, "from": "wikidata:Q206221" },
+   { "name": "Loire Valley", "lat": 47.258, "lng": 0.684, "from": "record" },
+   { "name": "Northern Rhone", "lat": 45.08, "lng": 4.84, "from": "record" },
+   { "name": "Provence", "lat": 43.546, "lng": 5.448, "from": "record" },
+   { "name": "Roussillon", "lat": 42.5, "lng": 2.75, "from": "wikidata:Q13522657" },
+   { "name": "Savoie", "lat": 45.57, "lng": 5.9118, "from": "wikidata:Q14118" },
+   { "name": "South West France", "lat": 44.2031, "lng": 0.6186, "from": "wikidata:Q6625 (Agen)" },
+   { "name": "Southern Rhone", "lat": 44.056, "lng": 4.832, "from": "record" }
+  ],
+  "Georgia": [
+   { "name": "Imereti", "lat": 42.1667, "lng": 42.9833, "from": "wikidata:Q200045" },
+   { "name": "Kakheti", "lat": 41.75, "lng": 45.7167, "from": "wikidata:Q169674" },
+   { "name": "Kartli", "lat": 41.9861, "lng": 44.1152, "from": "wikidata:Q459875" }
+  ],
+  "Germany": [
+   { "name": "Ahr", "lat": 50.5447, "lng": 7.1133, "from": "wikidata:Q522620 (Bad Neuenahr-Ahrweiler)" },
+   { "name": "Baden", "lat": 48.4, "lng": 7.85, "from": "record" },
+   { "name": "Franken", "lat": 49.791, "lng": 9.177, "from": "record" },
+   { "name": "Hessische Bergstraße", "lat": 49.717, "lng": 8.617, "from": "wikidata:Q323855" },
+   { "name": "Mittelrhein", "lat": 50.3693, "lng": 7.6105, "from": "wikidata:Q571607" },
+   { "name": "Mosel", "lat": 49.95, "lng": 7.025, "from": "record" },
+   { "name": "Nahe", "lat": 49.85, "lng": 7.85, "from": "record" },
+   { "name": "Pfalz", "lat": 49.4, "lng": 8.18, "from": "record" },
+   { "name": "Rheingau", "lat": 50.0, "lng": 8.0, "from": "record" },
+   { "name": "Rheinhessen", "lat": 49.9, "lng": 8, "from": "wikidata:Q567327" },
+   { "name": "Saale-Unstrut", "lat": 51.1525, "lng": 11.81, "from": "wikidata:Q1970626" },
+   { "name": "Sachsen", "lat": 51.1636, "lng": 13.4775, "from": "wikidata:Q8738 (Meissen)" },
+   { "name": "Württemberg", "lat": 48.7786, "lng": 9.1794, "from": "wikidata:Q159626" }
+  ],
+  "Greece": [
+   { "name": "Attica", "lat": 38, "lng": 23.8, "from": "wikidata:Q122443" },
+   { "name": "Cephalonia", "lat": 38.265, "lng": 20.5525, "from": "wikidata:Q178488" },
+   { "name": "Crete", "lat": 35.3097, "lng": 24.8933, "from": "wikidata:Q34374" },
+   { "name": "Macedonia", "lat": 40.75, "lng": 22.8997, "from": "wikidata:Q81734" },
+   { "name": "Peloponnese", "lat": 37.4, "lng": 22.3, "from": "wikidata:Q78967" },
+   { "name": "Samos", "lat": 37.75, "lng": 26.8333, "from": "wikidata:Q156882" },
+   { "name": "Santorini", "lat": 36.415, "lng": 25.4325, "from": "wikidata:Q129296" },
+   { "name": "Thessalia", "lat": 39.55, "lng": 22.4, "from": "record" }
+  ],
+  "Hungary": [
+   { "name": "Balaton", "lat": 46.95, "lng": 17.8833, "from": "wikidata:Q680743 (Balatonfüred)" },
+   { "name": "Eger", "lat": 47.8989, "lng": 20.3747, "from": "wikidata:Q167109" },
+   { "name": "Somló", "lat": 47.1471, "lng": 17.3702, "from": "wikidata:Q1151541" },
+   { "name": "Szekszárd", "lat": 46.3558, "lng": 18.7039, "from": "wikidata:Q189761" },
+   { "name": "Tokaj", "lat": 48.15, "lng": 21.35, "from": "wikidata:Q828125" },
+   { "name": "Villány", "lat": 45.8694, "lng": 18.4556, "from": "wikidata:Q657642" }
+  ],
+  "India": [
+   { "name": "Nashik", "lat": 20, "lng": 73.7833, "from": "wikidata:Q200235" }
+  ],
+  "Israel": [
+   { "name": "Galilee", "lat": 33, "lng": 35.3, "from": "wikidata:Q83241" },
+   { "name": "Judean Hills", "lat": 31.7514, "lng": 34.9886, "from": "wikidata:Q152449 (Beit Shemesh)" },
+   { "name": "Negev", "lat": 30.5, "lng": 34.9167, "from": "wikidata:Q162843" }
+  ],
+  "Italy": [
+   { "name": "Abruzzo", "lat": 42.2167, "lng": 13.8333, "from": "wikidata:Q1284" },
+   { "name": "Alto Adige", "lat": 46.4983, "lng": 11.3548, "from": "record" },
+   { "name": "Basilicata", "lat": 40.5, "lng": 16.5, "from": "wikidata:Q1452" },
+   { "name": "Calabria", "lat": 39, "lng": 16.5, "from": "wikidata:Q1458" },
+   { "name": "Campania", "lat": 40.837, "lng": 14.25, "from": "record" },
+   { "name": "Emilia-Romagna", "lat": 44.75, "lng": 11, "from": "wikidata:Q1263" },
+   { "name": "Friuli-Venezia Giulia", "lat": 45.96, "lng": 13.35, "from": "record" },
+   { "name": "Lazio", "lat": 41.9, "lng": 12.7167, "from": "wikidata:Q1282" },
+   { "name": "Liguria", "lat": 44.073, "lng": 8.24, "from": "record" },
+   { "name": "Lombardy", "lat": 45.65, "lng": 9.95, "from": "wikidata:Q1210" },
+   { "name": "Marche", "lat": 43.3167, "lng": 13, "from": "wikidata:Q1279" },
+   { "name": "Molise", "lat": 41.7, "lng": 14.6167, "from": "wikidata:Q1443" },
+   { "name": "Piedmont", "lat": 44.7, "lng": 7.9, "from": "record" },
+   { "name": "Puglia", "lat": 41.0086, "lng": 16.5128, "from": "wikidata:Q1447" },
+   { "name": "Sardinia", "lat": 40.12, "lng": 9.012, "from": "record" },
+   { "name": "Sicily", "lat": 37.6, "lng": 14.015, "from": "record" },
+   { "name": "Trentino", "lat": 46.067, "lng": 11.121, "from": "record" },
+   { "name": "Tuscany", "lat": 43.35, "lng": 11.25, "from": "record" },
+   { "name": "Umbria", "lat": 42.9833, "lng": 12.5667, "from": "wikidata:Q1280" },
+   { "name": "Valle d'Aosta", "lat": 45.7167, "lng": 7.3667, "from": "wikidata:Q1222" },
+   { "name": "Veneto", "lat": 45.5, "lng": 11.5, "from": "record" }
+  ],
+  "Japan": [
+   { "name": "Hokkaido", "lat": 43, "lng": 142, "from": "wikidata:Q35581" },
+   { "name": "Nagano", "lat": 36.6513, "lng": 138.1809, "from": "wikidata:Q127877" },
+   { "name": "Yamanashi", "lat": 35.6641, "lng": 138.5684, "from": "wikidata:Q132720" }
+  ],
+  "Lebanon": [
+   { "name": "Bekaa Valley", "lat": 33.77, "lng": 35.85, "from": "record" }
+  ],
+  "Luxembourg": [
+   { "name": "Moselle", "lat": 49.5444, "lng": 6.3667, "from": "wikidata:Q734284 (Remich)" }
+  ],
+  "Mexico": [
+   { "name": "Valle de Guadalupe", "lat": 32.0978, "lng": -116.5669, "from": "wikidata:Q834310" }
+  ],
+  "Moldova": [
+   { "name": "Codru", "lat": 47.1, "lng": 28.3, "from": "wikidata:Q2493018" },
+   { "name": "Valul lui Traian", "lat": 45.904, "lng": 28.199, "from": "wikidata:Q5017472 (Cahul)" },
+   { "name": "Ștefan Vodă", "lat": 46.5153, "lng": 29.6631, "from": "wikidata:Q1982983" }
+  ],
+  "Morocco": [
+   { "name": "Meknès", "lat": 33.8833, "lng": -5.55, "from": "wikidata:Q178663" }
+  ],
+  "New Zealand": [
+   { "name": "Auckland", "lat": -36.9, "lng": 174.7833, "from": "wikidata:Q726917" },
+   { "name": "Central Otago", "lat": -45.03, "lng": 169.2, "from": "record" },
+   { "name": "Gisborne", "lat": -38.6625, "lng": 178.0178, "from": "wikidata:Q233467" },
+   { "name": "Hawke's Bay", "lat": -39.635, "lng": 176.85, "from": "record" },
+   { "name": "Marlborough", "lat": -41.53, "lng": 173.85, "from": "record" },
+   { "name": "Nelson", "lat": -41.2931, "lng": 173.2381, "from": "wikidata:Q206687" },
+   { "name": "North Canterbury", "lat": -42.56, "lng": 173, "from": "wikidata:Q14227122" },
+   { "name": "Northland", "lat": -35.58, "lng": 173.97, "from": "wikidata:Q59596" },
+   { "name": "Wairarapa", "lat": -40.945, "lng": 175.785, "from": "wikidata:Q692895" }
+  ],
+  "North Macedonia": [
+   { "name": "Tikveš", "lat": 41.3039, "lng": 22.04, "from": "wikidata:Q1376255" }
+  ],
+  "Portugal": [
+   { "name": "Alentejo", "lat": 38, "lng": -8, "from": "wikidata:Q26824" },
+   { "name": "Azores", "lat": 38.624, "lng": -28.031, "from": "wikidata:Q25263" },
+   { "name": "Bairrada", "lat": 40.3833, "lng": -8.45, "from": "wikidata:Q9643639" },
+   { "name": "Douro", "lat": 41.1657, "lng": -7.5177, "from": "wikidata:Q649738" },
+   { "name": "Dão", "lat": 40.6575, "lng": -7.9139, "from": "wikidata:Q117676 (Viseu)" },
+   { "name": "Lisboa", "lat": 38.708, "lng": -9.139, "from": "wikidata:Q597" },
+   { "name": "Madeira", "lat": 32.75, "lng": -16.98, "from": "wikidata:Q30188" },
+   { "name": "Setúbal", "lat": 38.5243, "lng": -8.8926, "from": "wikidata:Q1503171" },
+   { "name": "Tejo", "lat": 39.2392, "lng": -8.687, "from": "wikidata:Q841323" },
+   { "name": "Vinho Verde", "lat": 41.55, "lng": -8.42, "from": "record" }
+  ],
+  "Romania": [
+   { "name": "Cotnari", "lat": 47.3419, "lng": 26.9701, "from": "wikidata:Q12113776" },
+   { "name": "Dealu Mare", "lat": 44.9911, "lng": 26.2306, "from": "wikidata:Q765841 (Urlați)" },
+   { "name": "Murfatlar", "lat": 44.1736, "lng": 28.4083, "from": "wikidata:Q593157" },
+   { "name": "Târnave", "lat": 46.3297, "lng": 24.27, "from": "wikidata:Q754729" }
+  ],
+  "Serbia": [
+   { "name": "Fruška Gora", "lat": 45.1511, "lng": 19.7111, "from": "wikidata:Q116285" }
+  ],
+  "Slovakia": [
+   { "name": "Malé Karpaty", "lat": 48.5236, "lng": 17.3925, "from": "wikidata:Q426712" }
+  ],
+  "Slovenia": [
+   { "name": "Dolenjska", "lat": 45.8667, "lng": 14.9833, "from": "wikidata:Q861573" },
+   { "name": "Goriška Brda", "lat": 45.995, "lng": 13.54, "from": "record" },
+   { "name": "Kras", "lat": 45.6667, "lng": 13.9, "from": "wikidata:Q625139" },
+   { "name": "Prekmurje", "lat": 46.7, "lng": 16.2, "from": "wikidata:Q215695" },
+   { "name": "Slovenian Istria", "lat": 45.53, "lng": 13.69, "from": "record" },
+   { "name": "Vipava Valley", "lat": 45.845, "lng": 13.95, "from": "record" },
+   { "name": "Štajerska", "lat": 46.48, "lng": 15.69, "from": "record" }
+  ],
+  "South Africa": [
+   { "name": "Constantia", "lat": -34.0314, "lng": 18.4183, "from": "wikidata:Q1127739" },
+   { "name": "Elgin", "lat": -34.15, "lng": 19.0167, "from": "wikidata:Q1540958 (Grabouw)" },
+   { "name": "Franschhoek", "lat": -33.9167, "lng": 19.1333, "from": "wikidata:Q1025086" },
+   { "name": "Paarl", "lat": -33.7242, "lng": 18.9558, "from": "wikidata:Q1018144" },
+   { "name": "Robertson", "lat": -33.8, "lng": 19.88, "from": "hand: Robertson" },
+   { "name": "Stellenbosch", "lat": -33.9367, "lng": 18.8614, "from": "wikidata:Q5460" },
+   { "name": "Swartland", "lat": -33.415, "lng": 18.725, "from": "record" },
+   { "name": "Walker Bay", "lat": -34.5, "lng": 19.3333, "from": "wikidata:Q7962218" }
+  ],
+  "Spain": [
+   { "name": "Andalusia", "lat": 37.405, "lng": -5.9875, "from": "wikidata:Q5783" },
+   { "name": "Aragon", "lat": 41, "lng": -1, "from": "wikidata:Q4040" },
+   { "name": "Balearic Islands", "lat": 39.5, "lng": 3, "from": "wikidata:Q5765" },
+   { "name": "Basque Country", "lat": 42.9833, "lng": -2.6167, "from": "wikidata:Q3995" },
+   { "name": "Bierzo", "lat": 42.55, "lng": -6.5833, "from": "wikidata:Q624640" },
+   { "name": "Canary Islands", "lat": 28, "lng": -15.75, "from": "wikidata:Q5813" },
+   { "name": "Castilla y León", "lat": 41.8, "lng": -4.75, "from": "record" },
+   { "name": "Castilla-La Mancha", "lat": 39.5, "lng": -3.0, "from": "wikidata:Q5748" },
+   { "name": "Catalonia", "lat": 41.5, "lng": 1.7, "from": "record" },
+   { "name": "Extremadura", "lat": 39.2, "lng": -6.15, "from": "wikidata:Q5777" },
+   { "name": "Galicia", "lat": 42.25, "lng": -8.5, "from": "record" },
+   { "name": "Jerez", "lat": 36.6839, "lng": -6.1262, "from": "wikidata:Q16398" },
+   { "name": "Madrid", "lat": 40.4169, "lng": -3.7033, "from": "wikidata:Q2807" },
+   { "name": "Murcia", "lat": 38, "lng": -1.8333, "from": "wikidata:Q5772" },
+   { "name": "Navarra", "lat": 42.8167, "lng": -1.65, "from": "wikidata:Q4018" },
+   { "name": "Penedès", "lat": 41.3653, "lng": 1.6819, "from": "wikidata:Q2841161" },
+   { "name": "Priorat", "lat": 41.165, "lng": 0.76, "from": "wikidata:Q1754563" },
+   { "name": "Ribeira Sacra", "lat": 42.3833, "lng": -7.6167, "from": "wikidata:Q3394276" },
+   { "name": "Ribera del Duero", "lat": 41.7047, "lng": -3.7264, "from": "wikidata:Q631876" },
+   { "name": "Rioja", "lat": 42.47, "lng": -2.45, "from": "record" },
+   { "name": "Rueda", "lat": 41.4139, "lng": -4.9597, "from": "wikidata:Q987366" },
+   { "name": "Rías Baixas", "lat": 42.231, "lng": -8.712, "from": "record" },
+   { "name": "Toro", "lat": 41.52, "lng": -5.3947, "from": "wikidata:Q836948" },
+   { "name": "Valencia", "lat": 39.5, "lng": -0.75, "from": "wikidata:Q5720" }
+  ],
+  "Switzerland": [
+   { "name": "Geneva", "lat": 46.218, "lng": 6.166, "from": "wikidata:Q11917" },
+   { "name": "Graubünden", "lat": 46.7, "lng": 9.6, "from": "wikidata:Q11925" },
+   { "name": "Three Lakes", "lat": 46.9903, "lng": 6.9306, "from": "wikidata:Q69345 (Neuchâtel)" },
+   { "name": "Ticino", "lat": 46.3167, "lng": 8.8167, "from": "wikidata:Q12724" },
+   { "name": "Valais", "lat": 46.275, "lng": 7.5, "from": "wikidata:Q834" },
+   { "name": "Vaud", "lat": 46.6, "lng": 6.55, "from": "wikidata:Q12771" }
+  ],
+  "Turkey": [
+   { "name": "Aegean", "lat": 38, "lng": 29, "from": "wikidata:Q155564" },
+   { "name": "Cappadocia", "lat": 38.6706, "lng": 34.8392, "from": "wikidata:Q217265" },
+   { "name": "Thrace", "lat": 40.9833, "lng": 27.5167, "from": "wikidata:Q182009 (Tekirdağ)" }
+  ],
+  "USA": [
+   { "name": "Columbia Valley", "lat": 46.47, "lng": -119.6, "from": "record" },
+   { "name": "Finger Lakes", "lat": 42.62, "lng": -76.92, "from": "record" },
+   { "name": "Hudson Valley", "lat": 41.9209, "lng": -73.9613, "from": "wikidata:Q1140235" },
+   { "name": "Lake County", "lat": 39.0289, "lng": -122.8115, "from": "wikidata:Q6475520" },
+   { "name": "Livermore Valley", "lat": 37.65, "lng": -121.76, "from": "wikidata:Q1866441" },
+   { "name": "Lodi", "lat": 38.0156, "lng": -121.0268, "from": "wikidata:Q1867760" },
+   { "name": "Long Island", "lat": 40.9296, "lng": -73.3265, "from": "wikidata:Q736525" },
+   { "name": "Mendocino", "lat": 39.2489, "lng": -123.2077, "from": "wikidata:Q1278962" },
+   { "name": "Michigan", "lat": 44.89, "lng": -85.79, "from": "wikidata:Q954423" },
+   { "name": "Monterey", "lat": 36.3271, "lng": -121.2831, "from": "wikidata:Q1946108" },
+   { "name": "Napa Valley", "lat": 38.5, "lng": -122.42, "from": "record" },
+   { "name": "Paso Robles", "lat": 35.627, "lng": -120.69, "from": "record" },
+   { "name": "San Luis Obispo Coast", "lat": 35.3, "lng": -120.8, "from": "record" },
+   { "name": "Santa Barbara", "lat": 34.63, "lng": -120.0, "from": "record" },
+   { "name": "Santa Cruz Mountains", "lat": 37.32, "lng": -122.145, "from": "record" },
+   { "name": "Sierra Foothills", "lat": 38.1621, "lng": -120.479, "from": "wikidata:Q1646258" },
+   { "name": "Sonoma", "lat": 38.5, "lng": -122.8, "from": "record" },
+   { "name": "Southern Oregon", "lat": 42.4337, "lng": -123.0917, "from": "wikidata:Q7570232" },
+   { "name": "Temecula Valley", "lat": 33.5436, "lng": -117.043, "from": "wikidata:Q2402542" },
+   { "name": "Texas", "lat": 30.1742, "lng": -99.0653, "from": "wikidata:Q634633" },
+   { "name": "Virginia", "lat": 38, "lng": -78.4167, "from": "wikidata:Q1946331" },
+   { "name": "Walla Walla Valley", "lat": 46, "lng": -118, "from": "wikidata:Q7962694" },
+   { "name": "Willamette Valley", "lat": 45.2, "lng": -123.05, "from": "record" }
+  ],
+  "United Kingdom": [
+   { "name": "England", "lat": 53, "lng": -1, "from": "wikidata:Q21" },
+   { "name": "Wales", "lat": 52.35, "lng": -3.6333, "from": "wikidata:Q25" }
+  ],
+  "Uruguay": [
+   { "name": "Canelones", "lat": -34.5242, "lng": -56.2817, "from": "wikidata:Q16577" },
+   { "name": "Maldonado", "lat": -34.6333, "lng": -54.8833, "from": "wikidata:Q331196" }
+  ]
+ }
+}
