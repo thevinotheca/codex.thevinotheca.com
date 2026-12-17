@@ -24,6 +24,7 @@ import {
   type SortField,
 } from './filter.ts'
 import { readBook } from './read.ts'
+import { DOCUMENTS, ECOSYSTEM } from './documents.ts'
 import { SITE_LINKS } from './siteLinks.ts'
 import AtlasSection from '../atlas/AtlasSection.tsx'
 import CollectionSection from '../collection/Collection.tsx'
@@ -457,6 +458,17 @@ function Book() {
           <Link to="/entries/new">Add wine</Link>
           <Link to="/account">Account</Link>
         </nav>
+        {/* The published leaf's two rows: its documents, and its neighbours. */}
+        <div className="docs-row">
+          <span className="docs-label">Documents</span>
+          {DOCUMENTS.map((d) => (
+            <a key={d.label} className="docs-pill" href={d.href} target="_blank" rel="noopener">{d.label}</a>
+          ))}
+        </div>
+        <div className="eco-row">
+          <span className="eco-label">Ecosystem</span>
+          {ECOSYSTEM.map((e) => <a key={e.label} href={e.href}>{e.label}</a>)}
+        </div>
       </header>
 
       {/* Once, after a sign-in has restored an account set to be deleted;

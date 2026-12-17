@@ -23,19 +23,29 @@ const carried = { ...read('regions.additions.json'), ...read('regions.json') } a
 >
 delete (carried as Record<string, unknown>)._source
 
-// The four names the operator's record held that the list does not: each is
-// a part of Dalmatia, which the list holds in their place.
-const FOLDED = ['Hvar', 'Komarna', 'Konavle', 'Pelješac']
+// The names the operator's record held that the list does not. Four are
+// parts of Dalmatia; four are parts of Slovenia's three wine-growing regions,
+// which the list holds in their place.
+const FOLDED = [
+  'Goriška Brda',
+  'Hvar',
+  'Komarna',
+  'Konavle',
+  'Pelješac',
+  'Slovenian Istria',
+  'Vipava Valley',
+  'Štajerska',
+]
 
-test('the list holds 41 countries and 247 regions, every region with a place and its source', () => {
+test('the list holds 41 countries and 243 regions, every region with a place and its source', () => {
   assert.equal(countriesOf(LIST).length, 41)
   const regions = Object.values(LIST).flat()
-  assert.equal(regions.length, 247)
+  assert.equal(regions.length, 243)
   for (const r of regions) {
     assert.ok(r.name.trim() === r.name && r.name !== '', r.name)
     assert.ok(Number.isFinite(r.lat) && Math.abs(r.lat) <= 90, r.name)
     assert.ok(Number.isFinite(r.lng) && Math.abs(r.lng) <= 180, r.name)
-    assert.match(r.from, /^(record|wikidata:Q\d+|hand: .+)/, r.name)
+    assert.match(r.from, /^(record|wikidata:Q\d+|hand: )/, r.name)
   }
 })
 
@@ -45,15 +55,16 @@ test('a region name stands once in the whole list, the Atlas joining on the name
   assert.ok(!names.includes(OTHER) && !countriesOf(LIST).includes(OTHER))
 })
 
-test('every region the record carried is in the list at the place it had, but the four folded into Dalmatia', () => {
+test('every region the record carried is in the list at the place it had, but those folded into broader regions', () => {
   const places = new Map(placesOf(LIST))
   const missing = Object.keys(carried).filter((name) => !places.has(name))
-  assert.deepEqual(missing.sort(), FOLDED)
+  assert.deepEqual(missing.sort(), [...FOLDED].sort())
   for (const [name, place] of Object.entries(carried)) {
     if (FOLDED.includes(name)) continue
     assert.deepEqual(places.get(name), { lat: place.lat, lng: place.lng }, name)
   }
   assert.deepEqual(regionsOf(LIST, 'Croatia'), ['Croatian Uplands', 'Dalmatia', 'Istria', 'Slavonia'])
+  assert.deepEqual(regionsOf(LIST, 'Slovenia'), ['Podravje', 'Posavje', 'Primorska'])
 })
 
 test('countries and regions are offered in alphabetical order, and an unknown country offers none', () => {

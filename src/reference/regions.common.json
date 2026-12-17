@@ -2,7 +2,7 @@
  "_source": {
   "note": "The common list of countries and wine regions, each region with one place on the map. The entry form offers these and nothing else, with Other for a region the list lacks; the Atlas places a wine by its region's name. One level: a country, then its regions. Region names are unique across the whole list, the Atlas joining on the name alone.",
   "from": "record: the place the operator's own record already carried for that region, unchanged. wikidata:Q…: the coordinate of that Wikidata entry, read 2026-12-16; Wikidata's data is released under CC0. hand: placed by hand at the town named, Wikidata having no usable entry.",
-  "accepted": "The list was drafted by the assistant and accepted by the operator on 2026-12-16."
+  "accepted": "The list was drafted by the assistant and accepted by the operator on 2026-12-16. On 2026-12-17 he set Slovenia at its three wine-growing regions."
  },
  "countries": {
   "Argentina": [
@@ -244,13 +244,9 @@
    { "name": "Malé Karpaty", "lat": 48.5236, "lng": 17.3925, "from": "wikidata:Q426712" }
   ],
   "Slovenia": [
-   { "name": "Dolenjska", "lat": 45.8667, "lng": 14.9833, "from": "wikidata:Q861573" },
-   { "name": "Goriška Brda", "lat": 45.995, "lng": 13.54, "from": "record" },
-   { "name": "Kras", "lat": 45.6667, "lng": 13.9, "from": "wikidata:Q625139" },
-   { "name": "Prekmurje", "lat": 46.7, "lng": 16.2, "from": "wikidata:Q215695" },
-   { "name": "Slovenian Istria", "lat": 45.53, "lng": 13.69, "from": "record" },
-   { "name": "Vipava Valley", "lat": 45.845, "lng": 13.95, "from": "record" },
-   { "name": "Štajerska", "lat": 46.48, "lng": 15.69, "from": "record" }
+   { "name": "Podravje", "lat": 46.48, "lng": 15.69, "from": "record: the place the operator's record carried for Štajerska, the larger part of the region" },
+   { "name": "Posavje", "lat": 45.8667, "lng": 14.9833, "from": "wikidata:Q861573 (Lower Carniola, the larger part of the region)" },
+   { "name": "Primorska", "lat": 45.845, "lng": 13.95, "from": "record: the place the operator's record carried for Vipava Valley, at the middle of the region" }
   ],
   "South Africa": [
    { "name": "Constantia", "lat": -34.0314, "lng": 18.4183, "from": "wikidata:Q1127739" },

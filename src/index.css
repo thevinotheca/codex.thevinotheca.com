@@ -179,6 +179,79 @@ main.screen {
   color: var(--wine-dark);
 }
 
+.docs-row {
+  margin-top: 12px;
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.docs-label {
+  margin-right: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.docs-pill {
+  display: inline-block;
+  padding: 6px 14px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--wine);
+  text-decoration: none;
+  border: 1px solid var(--wine);
+  background: transparent;
+  transition: all 0.12s;
+}
+
+.docs-pill:hover {
+  color: #fff;
+  background: var(--wine);
+}
+
+.eco-row {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.eco-label {
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+
+.eco-row a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.eco-row a:hover {
+  color: var(--wine);
+}
+
+@media (max-width: 700px) {
+  .docs-row { gap: 6px; }
+  .docs-pill { padding: 5px 10px; font-size: 11px; white-space: nowrap; }
+  .docs-label { width: 100%; margin-bottom: 4px; }
+  .eco-row { gap: 14px; font-size: 9.5px; }
+  .eco-row a { white-space: nowrap; }
+  .eco-label { width: 100%; margin-bottom: 2px; }
+}
+
 @media (max-width: 700px) {
   .book-masthead-title { font-size: 38px; }
   .book-title-row { flex-direction: column; align-items: flex-start; }
