@@ -21,13 +21,16 @@ export interface EntryFields {
   dateTasted?: string
 }
 
-// Carried with every record and never shown to a member.
-export interface Entry extends EntryFields {
+// Carried with every record, in either codex, and never shown to a member.
+export interface Kept {
   id: string
   codex: Codex
   schemaVersion: number
   updatedAt: string
   deletedAt?: string
+}
+
+export interface Entry extends EntryFields, Kept {
   latitude?: number
   longitude?: number
 }
@@ -43,7 +46,7 @@ export type EntryPatch = Partial<EntryFields> & {
   longitude?: number
 }
 
-export type DistinctField = 'producer' | 'grape' | 'country' | 'region'
+export type DistinctField = 'producer' | 'grape' | 'country' | 'region' | 'estate' | 'event'
 
 // A random v4 UUID. randomUUID exists only in a secure context, so over
 // plain http the id is built from getRandomValues, which exists in every one.

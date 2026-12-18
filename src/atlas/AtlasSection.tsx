@@ -1,19 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
-  circleMarker,
-  divIcon,
-  latLngBounds,
-  map as leafletMap,
-  markerClusterGroup,
-  tileLayer,
-  type CircleMarker,
-  type Map as LeafletMap,
-  type MarkerClusterGroup,
-} from 'leaflet'
-import 'leaflet.markercluster'
-import 'leaflet/dist/leaflet.css'
-import 'leaflet.markercluster/dist/MarkerCluster.css'
-import {
   chosen,
   countsOf,
   isFiltered,
@@ -26,6 +12,7 @@ import {
 import type { Entry } from '../entries/entry.ts'
 import { COLOUR_LABELS, COLOURS, colourOf, type Colour } from '../reference/grapes.ts'
 import { LOOKUP } from './lookup.ts'
+import AtlasMap, { type Mark } from './AtlasMap.tsx'
 import { atlasOf, unplacedLine, type Pin } from './pins.ts'
 
 // The atlas, a section of the Book's page as the published leaf has it: a
@@ -41,21 +28,7 @@ import { atlasOf, unplacedLine, type Pin } from './pins.ts'
 // at all times and leaves the filters alone. A wine named in the address, ?atlas=<id>, brings
 // the section into view and opens that wine's cluster and popup.
 //
-// The basemap is CARTO's Positron raster tiles, served under a
-// non-commercial key; self-hosted Protomaps on R2 is the destination, and
-// the entity is its trigger. The tiles are the page's only outbound flow.
-
-const TILES =
-  'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_3ht4_1_da31ec5ffb0f8d25a53567d6'
-const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors ' +
-  '&copy; <a href="https://carto.com/">CARTO</a>'
-
-// The view with nothing to fit: the world, whole.
-const DEFAULT_VIEW = { center: [20, 0] as [number, number], zoom: 2 }
-
-// The closest the fit comes: a region and its neighbours, not a street.
-const PLACE_ZOOM = 7
+// The map itself is AtlasMap, which the winemakers' atlas draws on too.
 
 // Rating 0.0 to 10.0, as a radius in pixels.
 const radius = (rating: number) => 4 + rating
@@ -89,123 +62,6 @@ function popupOf(pin: Pin): string {
     }</div>` +
     '</div>'
   )
-}
-
-// The map. Made once and kept: the pins are drawn afresh when the record
-// changes, and put on or taken off as the filters change.
-function AtlasMap({ pins, shown, focus, call, fit }: {
-  pins: Pin[]
-  shown: ReadonlySet<string>
-  focus: string | null
-  call: string | null
-  fit: string
-}) {
-  const boxRef = useRef<HTMLDivElement>(null)
-  const viewRef = useRef<LeafletMap>(null)
-  const clusterRef = useRef<MarkerClusterGroup>(null)
-  const markersRef = useRef(new Map<string, CircleMarker>())
-
-  useEffect(() => {
-    if (!boxRef.current) return
-    const view = leafletMap(boxRef.current, { zoomControl: true, worldCopyJump: true })
-    view.setView(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom)
-    tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 18 }).addTo(view)
-    const cluster = markerClusterGroup({
-      maxClusterRadius: 45,
-      spiderfyOnMaxZoom: true,
-      showCoverageOnHover: false,
-      iconCreateFunction: (c) => {
-        const n = c.getChildCount()
-        const size = n < 10 ? 30 : n < 30 ? 36 : 42
-        return divIcon({
-          html: `<div class="wine-cluster-dot" style="--n:${size}px">${n}</div>`,
-          className: 'wine-cluster',
-          iconSize: [size, size],
-        })
-      },
-    })
-    view.addLayer(cluster)
-    viewRef.current = view
-    clusterRef.current = cluster
-    return () => {
-      viewRef.current = null
-      clusterRef.current = null
-      view.remove()
-    }
-  }, [])
-
-  // The record's pins, each drawn once.
-  useEffect(() => {
-    const markers = new Map<string, CircleMarker>()
-    for (const pin of pins) {
-      markers.set(
-        pin.entry.id,
-        circleMarker([pin.lat, pin.lng], {
-          radius: radius(pin.entry.rating),
-          className: `pin pin-${pin.colour ?? 'none'}`,
-        }).bindPopup(popupOf(pin), { className: 'wine-popup' }),
-      )
-    }
-    markersRef.current = markers
-  }, [pins])
-
-  // The pins of the wines showing, and no others.
-  useEffect(() => {
-    const cluster = clusterRef.current
-    if (!cluster) return
-    cluster.clearLayers()
-    cluster.addLayers([...markersRef.current].filter(([id]) => shown.has(id)).map(([, marker]) => marker))
-  }, [pins, shown])
-
-  // What the address asks for, as of the last render, for the fit to read.
-  const focusRef = useRef(focus)
-  useEffect(() => {
-    focusRef.current = focus
-  })
-
-  // The fit, over the whole record: as the map opens, when the record
-  // changes, at Reset and at Whole map. An open popup is closed, since the
-  // fit would bring it back into view.
-  useEffect(() => {
-    const view = viewRef.current
-    if (!view) return
-    view.closePopup()
-    // Where a wine is about to be opened in the same pass, the fit is set
-    // without animation: an animated fit still running would end after the
-    // wine's own view was set, and take the map back from it.
-    const opening = focusRef.current !== null && markersRef.current.has(focusRef.current)
-    if (pins.length === 0) view.setView(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom)
-    else {
-      view.fitBounds(latLngBounds(pins.map((p) => [p.lat, p.lng])), {
-        padding: [48, 48],
-        maxZoom: PLACE_ZOOM,
-        animate: !opening,
-      })
-    }
-  }, [pins, fit])
-
-  // A wine named and showing opens on its own place, unanimated, so the
-  // whole record is never drawn first; zoomToShowLayer then goes the rest
-  // of the way. Once for each time the address names it: a filter changed
-  // afterwards moves the pins and not the view.
-  const shownRef = useRef(shown)
-  useEffect(() => {
-    shownRef.current = shown
-  })
-  useEffect(() => {
-    const view = viewRef.current
-    const cluster = clusterRef.current
-    const marker = focus === null ? undefined : markersRef.current.get(focus)
-    if (!view || !cluster || !marker || focus === null || !shownRef.current.has(focus)) return
-    let live = true
-    view.setView(marker.getLatLng(), PLACE_ZOOM, { animate: false })
-    cluster.zoomToShowLayer(marker, () => live && marker.openPopup())
-    return () => {
-      live = false
-    }
-  }, [pins, focus, call])
-
-  return <div className="atlas-map" ref={boxRef} />
 }
 
 function Chip({ active, onClick, dot, count, children, mono }: {
@@ -269,6 +125,18 @@ function AtlasSection({ entries, shown, filters, setFilters, clear, focus, call,
   // Advanced by Whole map; the Book's own count is advanced by Reset.
   const [whole, setWhole] = useState(0)
   const atlas = useMemo(() => atlasOf(entries, LOOKUP, colourOf), [entries])
+  const marks = useMemo<Mark[]>(
+    () =>
+      atlas.pins.map((pin) => ({
+        id: pin.entry.id,
+        lat: pin.lat,
+        lng: pin.lng,
+        radius: radius(pin.entry.rating),
+        className: `pin pin-${pin.colour ?? 'none'}`,
+        popup: popupOf(pin),
+      })),
+    [atlas],
+  )
   const shownIds = useMemo(() => new Set(shown.map((e) => e.id)), [shown])
 
   const countries = useMemo(() => countsOf(entries.map((e) => e.country)), [entries])
@@ -397,7 +265,7 @@ function AtlasSection({ entries, shown, filters, setFilters, clear, focus, call,
           </div>
         </aside>
         <div className="atlas-box">
-          <AtlasMap pins={atlas.pins} shown={shownIds} focus={focus || null} call={call} fit={`${fit}:${whole}`} />
+          <AtlasMap pins={marks} shown={shownIds} focus={focus || null} call={call} fit={`${fit}:${whole}`} />
           <button className="atlas-whole" type="button" onClick={() => setWhole((n) => n + 1)}>
             Whole map
           </button>

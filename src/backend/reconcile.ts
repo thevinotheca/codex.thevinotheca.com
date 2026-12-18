@@ -1,7 +1,8 @@
-import { CODEX, type Codex, type Entry } from '../entries/index.ts'
+import { CODICES, type AnyEntry, type Codex } from '../entries/index.ts'
 import { pull, push, type Backend, type Pending } from './sync.ts'
 
-// The reconciler: one synchronisation is a pull of the whole record, a
+// The reconciler: one synchronisation is a pull of the whole record, wines
+// and winemakers together, a
 // comparison with what the device holds, the server's later records written
 // onto the device, and the device's later records pushed. Nothing marks an
 // entry as pending; pending is what the comparison finds. Last write wins on
@@ -12,20 +13,25 @@ import { pull, push, type Backend, type Pending } from './sync.ts'
 // synchronisation pushes: there is nothing to ask first.
 
 export interface Device {
-  readRecords(codex: Codex): Promise<Entry[]>
-  applyRecords(records: readonly Entry[]): Promise<string[]>
+  readRecords(codex: Codex): Promise<AnyEntry[]>
+  applyRecords(records: readonly AnyEntry[]): Promise<string[]>
+}
+
+// Every record the device holds, of both codices, tombstones included.
+async function held(device: Device): Promise<AnyEntry[]> {
+  return (await Promise.all(CODICES.map((codex) => device.readRecords(codex)))).flat()
 }
 
 export interface Plan extends Pending {
   // The server's records to write onto the device.
-  apply: Entry[]
+  apply: AnyEntry[]
 }
 
-function later(a: Entry, b: Entry): boolean {
+function later(a: AnyEntry, b: AnyEntry): boolean {
   return Date.parse(a.updatedAt) > Date.parse(b.updatedAt)
 }
 
-export function plan(local: readonly Entry[], remote: readonly Entry[]): Plan {
+export function plan(local: readonly AnyEntry[], remote: readonly AnyEntry[]): Plan {
   const held = new Map(remote.map((e) => [e.id, e]))
   const mine = new Map(local.map((e) => [e.id, e]))
   return {
@@ -125,7 +131,7 @@ export class Synchroniser {
     } while (this.again && this.session)
   }
 
-  private snapshot(records: readonly Entry[]): void {
+  private snapshot(records: readonly AnyEntry[]): void {
     this.remote = new Map(records.map((e) => [e.id, e.updatedAt]))
   }
 
@@ -138,7 +144,7 @@ export class Synchroniser {
     try {
       const remote = await pull(this.client)
       this.snapshot(remote)
-      const local = await this.device.readRecords(CODEX)
+      const local = await held(this.device)
       const work = plan(local, remote)
       this.applied(await this.device.applyRecords(work.apply))
 
@@ -169,7 +175,7 @@ export class Synchroniser {
     const remote = this.remote
     if (remote === undefined) return undefined
     const pending = new Set<string>()
-    for (const e of await this.device.readRecords(CODEX)) {
+    for (const e of await held(this.device)) {
       const held = remote.get(e.id)
       if (held === undefined || Date.parse(e.updatedAt) > Date.parse(held)) pending.add(e.id)
     }

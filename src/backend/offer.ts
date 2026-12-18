@@ -1,5 +1,5 @@
 import { deleteDB } from 'idb'
-import { CODEX, type Codex, type Entry } from '../entries/index.ts'
+import { CODEX, type AnyEntry, type Codex } from '../entries/index.ts'
 import { LocalEntryStore } from '../entries/local.ts'
 import type { Consent } from './consent.ts'
 
@@ -15,6 +15,9 @@ import type { Consent } from './consent.ts'
 // its next sign-in. Where it holds no live entry the account's database
 // lacks, it is deleted and nothing is asked.
 //
+// That record was written before the winemakers' book existed, so it holds
+// wines alone and is read as wines alone.
+//
 // This is not part of synchronisation and asks nothing of it beyond a run
 // after the copy, which the seam's write listener would not otherwise start.
 
@@ -28,7 +31,7 @@ export interface OfferState {
 export interface Target {
   // The identifier of every record it holds, tombstones included.
   readIds(codex: Codex): Promise<string[]>
-  applyRecords(records: readonly Entry[]): Promise<string[]>
+  applyRecords(records: readonly AnyEntry[]): Promise<string[]>
 }
 
 export class Offer {
@@ -122,7 +125,7 @@ export class Offer {
 
   // Every record in the pre-upgrade database, tombstones included, or
   // undefined where there is no such database; it is not created by asking.
-  private async read(): Promise<Entry[] | undefined> {
+  private async read(): Promise<AnyEntry[] | undefined> {
     if (typeof indexedDB.databases === 'function') {
       const names = await indexedDB.databases()
       if (!names.some((d) => d.name === this.preUpgrade)) return undefined

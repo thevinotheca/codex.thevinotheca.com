@@ -3,7 +3,18 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { openDB } from 'idb'
 import { createClient } from '@supabase/supabase-js'
-import { CODEX, entryStore, newEntryId, syncedStore, type Entry, type EntryDraft } from '../src/entries/index.ts'
+import {
+  CODEX,
+  VINITORUM,
+  entryStore,
+  newEntryId,
+  syncedStore,
+  type AnyEntry,
+  type Entry,
+  type EntryDraft,
+  type Maker,
+  type MakerDraft,
+} from '../src/entries/index.ts'
 import { CompositeEntryStore } from '../src/entries/composite.ts'
 import { LocalEntryStore } from '../src/entries/local.ts'
 import { Accounts, accountDatabase, PRE_UPGRADE } from '../src/backend/accounts.ts'
@@ -56,6 +67,7 @@ function matches(row: Record<string, unknown>, column: string, filter: string | 
   const value = filter.slice(dot + 1)
   const held = String(row[column])
   if (op === 'eq') return held === value
+  if (op === 'in') return value.slice(1, -1).split(',').includes(held)
   if (op === 'gt') return held > value
   // Timestamps compare as instants, whatever notation each side writes.
   if (op === 'lt' && column === 'updated_at') return Date.parse(held) < Date.parse(value)
@@ -207,6 +219,10 @@ function draft(fields: Partial<EntryDraft> = {}): EntryDraft {
   return { id: newEntryId(), producer: 'Domaine Leflaive', wine: 'Puligny-Montrachet', vintage: '2019', rating: 8.5, ...fields }
 }
 
+function makerDraft(fields: Partial<MakerDraft> = {}): MakerDraft {
+  return { id: newEntryId(), name: 'Anne-Claude Leflaive', estate: 'Domaine Leflaive', ...fields }
+}
+
 async function tombstoneOf(name: string, id: string): Promise<Entry> {
   const db = await openDB(name)
   const record = (await db.get('entries', id)) as Entry
@@ -268,15 +284,17 @@ test('a deletion is an update setting deleted_at and advancing updated_at, never
 
 test('the pull pages by id below a thousand rows and returns a record longer than a page whole, in local order', async () => {
   const name = 'sync-pages'
-  const { client, rows, requests } = standIn()
+  const { client, requests } = standIn()
   const store = new LocalEntryStore({ name })
   // Created in random identifier order, so insertion order is not id order;
   // more than the Data API returns in one request.
   const entries: Entry[] = []
   for (let i = 0; i < 1201; i++) entries.push(await store.createEntry(CODEX, draft({ rating: (i % 100) / 10 })))
   await push(client, { insert: entries, update: [] })
-  // The member's rows in the other codex the relation admits.
-  rows.push({ ...rows[0], id: newEntryId(), codex: 'vinitorum' })
+  // One winemaker, in the other codex the relation admits: pulled with the
+  // wines, in the same paging.
+  const maker = await store.createEntry<Maker>(VINITORUM, makerDraft())
+  await push(client, { insert: [maker], update: [] })
 
   const local: string[] = []
   let cursor: string | undefined
@@ -291,17 +309,18 @@ test('the pull pages by id below a thousand rows and returns a record longer tha
   const pulled = await pull(client)
 
   assert.ok(PAGE_SIZE < 1000)
-  assert.deepEqual(pulled.map((e) => e.id), local)
-  assert.equal(pulled.length, 1201)
-  assert.ok(pulled.every((e) => e.codex === CODEX))
-  assert.equal(requests.length, Math.ceil(1201 / PAGE_SIZE))
+  assert.deepEqual(pulled.filter((e) => e.codex === CODEX).map((e) => e.id), local)
+  assert.equal(pulled.length, 1202)
+  assert.deepEqual(pulled.filter((e) => e.codex !== CODEX), [maker])
+  assert.deepEqual(pulled.map((e) => e.id), [...local, maker.id].sort())
+  assert.equal(requests.length, Math.ceil(1202 / PAGE_SIZE))
   requests.forEach((req, i) => {
     assert.equal(req.method, 'GET')
     const p = req.url.searchParams
     const limit = Number(p.get('limit'))
     assert.ok(Number.isInteger(limit) && limit > 0 && limit < 1000, `limit ${p.get('limit')}`)
     assert.equal(p.get('order'), 'id.asc')
-    assert.equal(p.get('codex'), `eq.${CODEX}`)
+    assert.equal(p.get('codex'), `in.(${CODEX},${VINITORUM})`)
     assert.doesNotMatch(p.get('select') ?? '*', /\*|created_at|user_id/)
     if (i === 0) assert.equal(p.get('id'), null)
     else {
@@ -384,11 +403,11 @@ test('the mapping round-trips every field and drops created_at', async () => {
   }
 })
 
-test('an entry outside the codex is refused before any request', async () => {
+test('an entry outside the two codices is refused before any request', async () => {
   const { client, requests } = standIn()
   const store = new LocalEntryStore({ name: 'sync-codex' })
   const ours = await store.createEntry(CODEX, draft())
-  const other = await store.createEntry('vinitorum', draft())
+  const other = await store.createEntry('amicorum', draft())
   await store.close()
 
   await assert.rejects(push(client, { insert: [ours, other], update: [] }), /codex/)
@@ -623,7 +642,7 @@ test('the composite store is the one selected; each write through it, and no rea
   await composite.listEntries(CODEX, { limit: 10 })
   await composite.getEntry(e.id)
   await composite.exportEntries()
-  await composite.listDistinct('producer')
+  await composite.listDistinct(CODEX, 'producer')
   assert.equal(writes, 2)
   await assert.rejects(composite.updateEntry(newEntryId(), { rating: 1 }))
   assert.equal(writes, 2)
@@ -638,7 +657,7 @@ test('the composite store is the one selected; each write through it, and no rea
   // The seam's reads are the local store's.
   assert.equal(await composite.getEntry(e.id), undefined)
   assert.deepEqual(await composite.exportEntries(), await local.exportEntries())
-  assert.deepEqual(await composite.listDistinct('producer'), [])
+  assert.deepEqual(await composite.listDistinct(CODEX, 'producer'), [])
   await local.close()
 })
 
@@ -707,9 +726,9 @@ const account = () => `account-${newEntryId()}`
 
 // The device record as it stood before this change: entries written into
 // the one database every account shared, one of them deleted.
-async function preUpgradeRecord(name: string, live: number): Promise<Entry[]> {
+async function preUpgradeRecord(name: string, live: number): Promise<AnyEntry[]> {
   const seed = new LocalEntryStore({ name })
-  const made: Entry[] = []
+  const made: AnyEntry[] = []
   for (let i = 0; i < live + 1; i++) made.push(await seed.createEntry(CODEX, draft()))
   await tick()
   await seed.deleteEntry(made[live].id)
@@ -722,7 +741,7 @@ async function exists(name: string): Promise<boolean> {
   return (await indexedDB.databases()).some((d) => d.name === name)
 }
 
-async function recordsIn(name: string): Promise<Entry[]> {
+async function recordsIn(name: string): Promise<AnyEntry[]> {
   const store = new LocalEntryStore({ name })
   const records = await store.readRecords(CODEX)
   await store.close()
@@ -794,7 +813,7 @@ test('on acceptance the record arrives in the account\'s database, tombstone inc
   await b.offer.accept()
   await b.sync.request()
 
-  const byId = (a: Entry, z: Entry) => (a.id < z.id ? -1 : 1)
+  const byId = (a: AnyEntry, z: AnyEntry) => (a.id < z.id ? -1 : 1)
   assert.deepEqual([...(await b.store.readRecords(CODEX))].sort(byId), [...before].sort(byId))
   assert.equal(await exists(b.preUpgrade), false)
   assert.equal(b.offer.getState().question, undefined)
@@ -918,7 +937,7 @@ test('with no pre-upgrade database nothing is asked and none is created', async 
 
 // The given records written into the account's own database, as a sign-in
 // before this one would have left them.
-async function held(member: string, records: readonly Entry[]): Promise<void> {
+async function held(member: string, records: readonly AnyEntry[]): Promise<void> {
   const store = new LocalEntryStore({ name: accountDatabase(member) })
   await store.applyRecords(records)
   await store.close()
@@ -1068,8 +1087,9 @@ test('a synchronisation running when the session ends writes into the account\'s
   assert.deepEqual((await recordsIn(accountDatabase(member))).map((e) => e.id), [elsewhere.id])
 })
 
-test('across every request of the entries synchronisation: codex is only ever vini, every request is to entries, nothing emits DELETE or TRUNCATE, and nothing names profiles', () => {
+test('across every request of the entries synchronisation: codex is only ever vini or vinitorum, every request is to entries, nothing emits DELETE or TRUNCATE, and nothing names profiles', () => {
   assert.equal(CODEX, 'vini')
+  assert.equal(VINITORUM, 'vinitorum')
   const methods = new Set(wire.map((r) => r.method))
   assert.deepEqual([...methods].sort(), ['GET', 'PATCH', 'POST'])
   for (const req of wire) {
@@ -1077,10 +1097,10 @@ test('across every request of the entries synchronisation: codex is only ever vi
     assert.equal(req.url.pathname, '/rest/v1/entries')
     assert.doesNotMatch(`${req.url}${JSON.stringify(req.body ?? '')}`, /truncate|profiles/i)
     const codex = req.url.searchParams.get('codex')
-    if (codex !== null) assert.equal(codex, 'eq.vini')
+    if (codex !== null) assert.equal(codex, 'in.(vini,vinitorum)')
     const items = Array.isArray(req.body) ? req.body : req.body === undefined ? [] : [req.body]
     for (const item of items as Record<string, unknown>[]) {
-      if ('codex' in item) assert.equal(item.codex, 'vini')
+      if ('codex' in item) assert.ok(item.codex === 'vini' || item.codex === 'vinitorum', String(item.codex))
     }
   }
 })

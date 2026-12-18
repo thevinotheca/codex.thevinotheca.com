@@ -2,8 +2,14 @@ import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-route
 import Account from './account/Account.tsx'
 import Book from './book/Book.tsx'
 import { EditEntry, NewEntry } from './form/EntryForm.tsx'
+import MakerBook from './makers/MakerBook.tsx'
+import { EditMaker, NewMaker } from './makers/MakerForm.tsx'
 import Shell from './session/Shell.tsx'
 
+// The member has two books at this one address: the wines, at /, and the
+// winemakers, at /vinitorum, each with its own form. A switch at the head of
+// each leads to the other.
+//
 // The Book is the landing place and the hub. Every screen carries a back
 // control to its parent in its header. The atlas is a section of the Book's
 // page and has no screen of its own.
@@ -43,6 +49,9 @@ function App() {
         <Route path="/entries/new" element={<NewEntry />} />
         <Route path="/entries/:id" element={<EntryAddress />} />
         <Route path="/entries/:id/edit" element={<EditEntry />} />
+        <Route path="/vinitorum" element={<MakerBook />} />
+        <Route path="/vinitorum/new" element={<NewMaker />} />
+        <Route path="/vinitorum/:id/edit" element={<EditMaker />} />
       </Routes>
     </Shell>
   )

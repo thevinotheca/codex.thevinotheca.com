@@ -1,15 +1,8 @@
 import { openDB } from 'idb'
 import type { DBSchema, IDBPDatabase, IDBPTransaction, StoreNames } from 'idb'
-import {
-  SCHEMA_VERSION,
-  validateFields,
-  type Codex,
-  type DistinctField,
-  type Entry,
-  type EntryDraft,
-  type EntryPatch,
-} from './entry.ts'
-import type { EntryPage, EntryStore, Page } from './store.ts'
+import { specOf, type AnyEntry } from './codices.ts'
+import { SCHEMA_VERSION, type Codex, type DistinctField, type Entry } from './entry.ts'
+import type { DraftOf, EntryPage, EntryStore, Page, PatchOf } from './store.ts'
 
 // The local implementation of the seam: IndexedDB through idb.
 //
@@ -30,7 +23,7 @@ export const MIGRATIONS: Migrations = {}
 interface CodexDB extends DBSchema {
   entries: {
     key: string
-    value: Entry
+    value: AnyEntry
     indexes: { codex: [string, string] }
   }
   geocode: {
@@ -45,21 +38,7 @@ export interface LocalStoreOptions {
   migrations?: Migrations
 }
 
-const PATCHABLE = [
-  'producer',
-  'wine',
-  'vintage',
-  'rating',
-  'grape',
-  'colour',
-  'country',
-  'region',
-  'dateTasted',
-  'latitude',
-  'longitude',
-] as const
-
-function isLive(entry: Entry | undefined): entry is Entry {
+function isLive<E extends AnyEntry>(entry: E | undefined): entry is E {
   return entry !== undefined && entry.deletedAt === undefined
 }
 
@@ -68,7 +47,7 @@ function isLive(entry: Entry | undefined): entry is Entry {
 // millisecond. The comparison is strict on both sides, so two writes to one
 // entry under one timestamp would leave the second unsent. A floor, not a
 // counter. Only local writes take it; records from the server keep theirs.
-function stamp(existing: Entry): string {
+function stamp(existing: AnyEntry): string {
   return new Date(Math.max(Date.now(), Date.parse(existing.updatedAt) + 1)).toISOString()
 }
 
@@ -89,7 +68,7 @@ async function migrate(
         version += 1
         record.schemaVersion = version
       }
-      await cursor.update(record as unknown as Entry)
+      await cursor.update(record as unknown as AnyEntry)
     }
     cursor = await cursor.continue()
   }
@@ -157,7 +136,7 @@ export class LocalEntryStore implements EntryStore {
     return true
   }
 
-  async listEntries(codex: Codex, { limit, cursor }: Page): Promise<EntryPage> {
+  async listEntries<E extends AnyEntry = Entry>(codex: Codex, { limit, cursor }: Page): Promise<EntryPage<E>> {
     if (!Number.isInteger(limit) || limit < 1) {
       throw new Error('limit must be a positive integer')
     }
@@ -167,7 +146,7 @@ export class LocalEntryStore implements EntryStore {
       [codex, []],
       cursor !== undefined,
     )
-    const entries: Entry[] = []
+    const entries: E[] = []
     let more = false
     let c = await db.transaction('entries').store.index('codex').openCursor(range)
     while (c) {
@@ -176,47 +155,53 @@ export class LocalEntryStore implements EntryStore {
           more = true
           break
         }
-        entries.push(c.value)
+        entries.push(c.value as E)
       }
       c = await c.continue()
     }
     return { entries, nextCursor: more ? entries[entries.length - 1].id : undefined }
   }
 
-  async getEntry(id: string): Promise<Entry | undefined> {
+  async getEntry<E extends AnyEntry = Entry>(id: string): Promise<E | undefined> {
     const entry = await (await this.open()).get('entries', id)
-    return isLive(entry) ? entry : undefined
+    return isLive(entry) ? (entry as E) : undefined
   }
 
-  async createEntry(codex: Codex, draft: EntryDraft): Promise<Entry> {
-    validateFields(draft)
-    const entry: Entry = {
+  // Checked as the codex it is written under requires.
+  async createEntry<E extends AnyEntry = Entry>(codex: Codex, draft: DraftOf<E>): Promise<E> {
+    specOf(codex).validate(draft)
+    const entry = {
       ...draft,
       codex,
       schemaVersion: this.schemaVersion,
       updatedAt: new Date().toISOString(),
-    }
+    } as unknown as AnyEntry
     await (await this.open()).add('entries', entry)
-    return entry
+    return entry as E
   }
 
-  async updateEntry(id: string, patch: EntryPatch): Promise<Entry> {
+  // Patched and checked as the codex the record was written under requires:
+  // a field that codex does not carry is not written, whatever the patch
+  // names.
+  async updateEntry<E extends AnyEntry = Entry>(id: string, patch: PatchOf<E>): Promise<E> {
     const tx = (await this.open()).transaction('entries', 'readwrite')
     const existing = await tx.store.get(id)
     // Never held is not a member's situation and keeps an internal message.
     // Deleted, here or elsewhere, means the member's edit is about to be
     // lost, and they are told so.
     if (existing === undefined) throw new Error(`No entry ${id}`)
-    if (!isLive(existing)) throw new Error('This wine is no longer in your book.')
-    const entry: Entry = { ...existing }
-    for (const key of PATCHABLE) {
-      if (key in patch) Object.assign(entry, { [key]: patch[key] })
+    const spec = specOf(existing.codex)
+    if (!isLive(existing)) throw new Error(spec.gone)
+    const entry: AnyEntry = { ...existing }
+    const changes = patch as Record<string, unknown>
+    for (const key of spec.fields) {
+      if (key in changes) Object.assign(entry, { [key]: changes[key] })
     }
-    validateFields(entry)
+    spec.validate(entry)
     entry.updatedAt = stamp(existing)
     await tx.store.put(entry)
     await tx.done
-    return entry
+    return entry as E
   }
 
   async deleteEntry(id: string): Promise<void> {
@@ -234,15 +219,18 @@ export class LocalEntryStore implements EntryStore {
     await tx.done
   }
 
-  async exportEntries(): Promise<Entry[]> {
+  async exportEntries(): Promise<AnyEntry[]> {
     return (await (await this.open()).getAll('entries')).filter(isLive)
   }
 
-  async listDistinct(field: DistinctField): Promise<string[]> {
+  // Within the one codex named: a value recorded in the other is never
+  // offered.
+  async listDistinct(codex: Codex, field: DistinctField): Promise<string[]> {
     const values = new Set<string>()
-    for (const entry of await this.exportEntries()) {
-      const value = entry[field]
-      if (value) values.add(value)
+    for (const entry of await this.readRecords(codex)) {
+      if (!isLive(entry)) continue
+      const value = (entry as unknown as Record<string, unknown>)[field]
+      if (typeof value === 'string' && value) values.add(value)
     }
     return [...values].sort((a, b) => a.localeCompare(b))
   }
@@ -254,7 +242,7 @@ export class LocalEntryStore implements EntryStore {
   // which copies that record in and asks which identifiers are held.
 
   // Every record in the codex, tombstones included.
-  async readRecords(codex: Codex): Promise<Entry[]> {
+  async readRecords(codex: Codex): Promise<AnyEntry[]> {
     const range = IDBKeyRange.bound([codex, ''], [codex, []])
     return (await this.open()).getAllFromIndex('entries', 'codex', range)
   }
@@ -269,7 +257,7 @@ export class LocalEntryStore implements EntryStore {
   // device holds, or that the device does not hold. The comparison is made
   // inside the write, so an edit made since the record was pulled is kept.
   // Returns the identifiers written.
-  async applyRecords(records: readonly Entry[]): Promise<string[]> {
+  async applyRecords(records: readonly AnyEntry[]): Promise<string[]> {
     if (records.length === 0) return []
     const tx = (await this.open()).transaction('entries', 'readwrite')
     const written: string[] = []

@@ -1807,3 +1807,207 @@ label.action {
   font-size: 14px;
   color: var(--ink-muted);
 }
+
+/* The winemakers' book. It is laid out with the wines' own rules wherever
+   the two pages share a part; what follows is only what differs. */
+
+/* The switch between the member's two books, under the way back to the
+   Library: the book being read in ink and underlined, the other a link in
+   the house colour, each a 44px target. */
+
+.book-switch {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  margin-bottom: 8px;
+}
+
+.book-switch a,
+.book-switch-current {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.book-switch a {
+  color: var(--wine);
+}
+
+.book-switch a:active {
+  color: var(--wine-dark);
+}
+
+.book-switch-current {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--wine);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+}
+
+/* A signal: a fleuron in the house colour where it is marked, a faint point
+   where it is not. Always three to an entry, in the one order. */
+
+.signal {
+  display: inline-block;
+  width: 1.1em;
+  text-align: center;
+  color: var(--border);
+}
+
+.signal-on {
+  color: var(--wine);
+}
+
+/* A winemaker's row at 700 and below: the signals at the top right, where a
+   wine's rating stands, and the event on a line of its own. */
+
+.row-signals {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.row-event {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* The signals named once, beneath the list. */
+
+.signal-legend {
+  margin: -24px 0 40px;
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+
+.signal-legend-sep {
+  color: var(--border);
+}
+
+.signal-legend-note {
+  font-style: italic;
+  color: var(--ink-faint);
+}
+
+/* The signals' heading in the sort row orders nothing. It stands only where
+   the row is a row of column headings. */
+
+.sort-plain {
+  display: none;
+  cursor: default;
+}
+
+/* Five controls, not the wines' seven. */
+@media (min-width: 1101px) {
+  .filter-panel-makers { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+/* Above 700 the list draws as a table, as the wines' does, on a template of
+   its own: name, estate, region, country, event, the date met, the three
+   signals. */
+
+@media (min-width: 701px) {
+  .book-list.maker-list {
+    --book-columns:
+      minmax(96px, 22fr)
+      minmax(84px, 22fr)
+      minmax(66px, 14fr)
+      minmax(76px, 10fr)
+      minmax(72px, 18fr)
+      96px
+      84px;
+  }
+
+  .sort-plain {
+    display: inline-flex;
+  }
+
+  .row :is(.row-event, .row-signals) {
+    grid-row: 1;
+    position: static;
+    min-width: 0;
+    margin: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .maker-list .row .row-region { grid-column: 3; }
+  .maker-list .row .row-country { grid-column: 4; }
+  .maker-list .row .row-event { grid-column: 5; font-size: 12px; }
+  .maker-list .row .row-date { grid-column: 6; }
+  .maker-list .row .row-signals { grid-column: 7; text-align: right; font-size: 14px; }
+}
+
+/* A signal named in a winemaker's panel and in a pin's popup. */
+
+.popup-signal {
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+/* The line under the winemakers' chips. */
+
+.atlas-note {
+  margin: 0;
+  padding: 14px 22px 16px;
+  font-size: 11.5px;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+
+/* Two small views side by side above 1100, where the wines have three. */
+@media (min-width: 1101px) {
+  .chart-hero.chart-hero-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The three signals on the winemaker form: each a box and its name on one
+   line, a finger's height apart. */
+
+.signal-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.signal-fields legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.signal-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.signal-field input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--wine);
+}

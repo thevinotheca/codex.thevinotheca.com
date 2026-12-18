@@ -1,5 +1,5 @@
 import { useReducer, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { isSet } from '../backend/profile.ts'
 import { profile, useProfile } from '../backend/runtime.ts'
 import { entryStore } from '../entries/index.ts'
@@ -49,6 +49,8 @@ function Account() {
   const { email } = useSession()
   const { member } = useProfile()
   const navigate = useNavigate()
+  // Back to whichever of the two books the member came from.
+  const back = (useLocation().state as { from?: string } | null)?.from === '/vinitorum' ? '/vinitorum' : '/'
   const [busy, setBusy] = useState(false)
   const [block, dispatch] = useReducer(details, SHOWING)
   const [result, setResult] = useState<ImportResult>()
@@ -132,7 +134,7 @@ function Account() {
   return (
     <main className="screen">
       <header className="screen-header">
-        <Link className="back" to="/">‹ The Book</Link>
+        <Link className="back" to={back}>‹ The Book</Link>
         <h1 className="screen-title">Account</h1>
       </header>
 

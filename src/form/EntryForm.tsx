@@ -73,7 +73,7 @@ function useDistinct(): Partial<Record<DistinctField, string[]>> {
   useEffect(() => {
     let live = true
     for (const field of DISTINCT) {
-      entryStore.listDistinct(field).then(
+      entryStore.listDistinct(CODEX, field).then(
         (values) => live && setDistinct((d) => ({ ...d, [field]: values })),
         () => {},
       )
@@ -336,8 +336,9 @@ export function EditEntry() {
 
   useEffect(() => {
     let live = true
+    // A winemaker's identifier names no wine.
     entryStore.getEntry(id).then(
-      (read) => live && setEntry(read ?? null),
+      (read) => live && setEntry(read?.codex === CODEX ? read : null),
       () => live && setEntry(null),
     )
     return () => {

@@ -1,6 +1,7 @@
-import type { Codex, DistinctField, Entry, EntryDraft, EntryPatch } from './entry.ts'
+import type { AnyEntry } from './codices.ts'
+import type { Codex, DistinctField, Entry } from './entry.ts'
 import type { LocalEntryStore } from './local.ts'
-import type { EntryPage, EntryStore, Page } from './store.ts'
+import type { DraftOf, EntryPage, EntryStore, Page, PatchOf } from './store.ts'
 
 // The seam as the screens are given it: every method is the local store's,
 // unchanged, and each write, once it has landed on the device, tells whoever
@@ -34,22 +35,22 @@ export class CompositeEntryStore implements EntryStore {
     }
   }
 
-  listEntries(codex: Codex, page: Page): Promise<EntryPage> {
-    return this.device.listEntries(codex, page)
+  listEntries<E extends AnyEntry = Entry>(codex: Codex, page: Page): Promise<EntryPage<E>> {
+    return this.device.listEntries<E>(codex, page)
   }
 
-  getEntry(id: string): Promise<Entry | undefined> {
-    return this.device.getEntry(id)
+  getEntry<E extends AnyEntry = Entry>(id: string): Promise<E | undefined> {
+    return this.device.getEntry<E>(id)
   }
 
-  async createEntry(codex: Codex, draft: EntryDraft): Promise<Entry> {
-    const entry = await this.device.createEntry(codex, draft)
+  async createEntry<E extends AnyEntry = Entry>(codex: Codex, draft: DraftOf<E>): Promise<E> {
+    const entry = await this.device.createEntry<E>(codex, draft)
     this.written()
     return entry
   }
 
-  async updateEntry(id: string, patch: EntryPatch): Promise<Entry> {
-    const entry = await this.device.updateEntry(id, patch)
+  async updateEntry<E extends AnyEntry = Entry>(id: string, patch: PatchOf<E>): Promise<E> {
+    const entry = await this.device.updateEntry<E>(id, patch)
     this.written()
     return entry
   }
@@ -59,11 +60,11 @@ export class CompositeEntryStore implements EntryStore {
     this.written()
   }
 
-  exportEntries(): Promise<Entry[]> {
+  exportEntries(): Promise<AnyEntry[]> {
     return this.device.exportEntries()
   }
 
-  listDistinct(field: DistinctField): Promise<string[]> {
-    return this.device.listDistinct(field)
+  listDistinct(codex: Codex, field: DistinctField): Promise<string[]> {
+    return this.device.listDistinct(codex, field)
   }
 }

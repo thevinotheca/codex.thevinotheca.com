@@ -28,6 +28,7 @@ import { DOCUMENTS, ECOSYSTEM } from './documents.ts'
 import { SITE_LINKS } from './siteLinks.ts'
 import AtlasSection from '../atlas/AtlasSection.tsx'
 import CollectionSection from '../collection/Collection.tsx'
+import Switch from './Switch.tsx'
 import WineModal from './WineModal.tsx'
 
 // A row opens its wine at /?wine=<id>, marking the history entry it pushes
@@ -439,6 +440,7 @@ function Book() {
     <main className="screen screen-book">
       <header className="book-masthead">
         <a className="back" href="https://thevinotheca.com/chronicle/">‹ The Library</a>
+        <Switch current="vini" />
         <div className="book-title-row">
           <div className="book-brand">
             <h1 className="book-masthead-title">Codex <em>Vini</em></h1>

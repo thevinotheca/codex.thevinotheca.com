@@ -201,10 +201,12 @@ test('exportEntries and listDistinct', async () => {
   await store.deleteEntry(gone.id)
 
   assert.equal((await store.exportEntries()).length, 3)
-  assert.deepEqual(await store.listDistinct('grape'), ['Chardonnay', 'Pinot Noir'])
-  assert.deepEqual(await store.listDistinct('country'), ['France', 'Spain'])
-  assert.deepEqual(await store.listDistinct('producer'), ['Bodegas Muga', 'Domaine Leflaive'])
-  assert.deepEqual(await store.listDistinct('region'), [])
+  assert.deepEqual(await store.listDistinct(CODEX, 'grape'), ['Chardonnay', 'Pinot Noir'])
+  assert.deepEqual(await store.listDistinct(CODEX, 'country'), ['France'])
+  assert.deepEqual(await store.listDistinct(CODEX, 'producer'), ['Domaine Leflaive'])
+  // A value recorded in another codex is offered in that codex alone.
+  assert.deepEqual(await store.listDistinct('other-codex', 'producer'), ['Bodegas Muga'])
+  assert.deepEqual(await store.listDistinct(CODEX, 'region'), [])
   await store.close()
 })
 
@@ -272,7 +274,7 @@ test('tombstone round trip: delete, reload, it does not return', async () => {
     [kept.id],
   )
   assert.deepEqual((await after.exportEntries()).map((e) => e.id), [kept.id])
-  assert.deepEqual(await after.listDistinct('grape'), ['Chardonnay'])
+  assert.deepEqual(await after.listDistinct(CODEX, 'grape'), ['Chardonnay'])
   await assert.rejects(after.updateEntry(gone.id, { rating: 1 }), {
     message: 'This wine is no longer in your book.',
   })
@@ -409,7 +411,7 @@ test('import writes what is new and skips what is held, deleted included', async
   assert.ok([own.id, shared.id, fresh.id].every((id) => ids.includes(id)))
   assert.equal((await mac.getEntry(fresh.id))?.latitude, 49.9)
   assert.ok((await mac.exportEntries()).every((e) => e.deletedAt === undefined))
-  await assert.rejects(async () => parseExport('{}'), /list/)
+  await assert.rejects(async () => parseExport('{}'), /book/)
   await mac.close()
 })
 

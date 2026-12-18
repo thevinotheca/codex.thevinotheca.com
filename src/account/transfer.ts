@@ -1,7 +1,9 @@
-import type { Codex, EntryDraft, EntryStore } from '../entries/index.ts'
+import { specOf, type Codex, type EntryDraft, type EntryStore } from '../entries/index.ts'
 
 // Export and import, through the seam alone. The file is what exportEntries
-// returns. Import writes each entry with createEntry, under the identifier
+// returns: the member's whole record, wines and winemakers together, each
+// entry naming its codex. An entry is read back with the fields its own codex
+// carries. Import writes each entry with createEntry, under the identifier
 // the file carries; the store's own uniqueness is the collision check, so an
 // identifier already in the store, live or deleted, is skipped and never
 // overwritten. This reconciles two stores by hand; it merges no edits.
@@ -11,21 +13,6 @@ export interface ImportResult {
   skipped: number
   refused: number
 }
-
-const DRAFT_KEYS = [
-  'id',
-  'producer',
-  'wine',
-  'vintage',
-  'rating',
-  'grape',
-  'colour',
-  'country',
-  'region',
-  'dateTasted',
-  'latitude',
-  'longitude',
-] as const
 
 export async function exportFile(store: EntryStore): Promise<Blob> {
   const entries = await store.exportEntries()
@@ -39,7 +26,7 @@ export function exportFileName(now = new Date()): string {
 // The file must hold an array; each element is judged by the seam.
 export function parseExport(text: string): unknown[] {
   const parsed: unknown = JSON.parse(text)
-  if (!Array.isArray(parsed)) throw new Error('The file does not hold a list of wines.')
+  if (!Array.isArray(parsed)) throw new Error('The file does not hold a book.')
   return parsed
 }
 
@@ -56,14 +43,14 @@ export async function importEntries(store: EntryStore, items: unknown[]): Promis
       continue
     }
     const record = item as Record<string, unknown>
-    const draft: Record<string, unknown> = {}
-    for (const key of DRAFT_KEYS) {
-      if (record[key] !== undefined) draft[key] = record[key]
-    }
     // A tombstone in a file is not written as a live entry.
-    if (typeof draft.id !== 'string' || typeof record.codex !== 'string' || record.deletedAt !== undefined) {
+    if (typeof record.id !== 'string' || typeof record.codex !== 'string' || record.deletedAt !== undefined) {
       result.refused++
       continue
+    }
+    const draft: Record<string, unknown> = { id: record.id }
+    for (const key of specOf(record.codex).fields) {
+      if (record[key] !== undefined) draft[key] = record[key]
     }
     try {
       await store.createEntry(record.codex as Codex, draft as unknown as EntryDraft)

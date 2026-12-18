@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { CODEX, type Entry, type EntryFields } from '../entries/index.ts'
+import { CODICES, specOf, type AnyEntry } from '../entries/index.ts'
 
 // The sync client: two operations between the local store and the provider's
 // entries relation, and no more. It is not an implementation of the seam and
@@ -7,12 +7,16 @@ import { CODEX, type Entry, type EntryFields } from '../entries/index.ts'
 // which the seam's own reads never return, because a deletion has to reach
 // the member's other devices.
 //
+// Both codices travel the same way, on the one relation: a wine and a
+// winemaker differ only in the fields the payload holds, which codices.ts
+// names for each.
+//
 // The row carries id, codex, updated_at and deleted_at as columns, and the
 // rest of the entry in payload. user_id is never sent: the relation defaults
 // it to the session's identity. created_at is never sent and is dropped on
 // read: it is assigned by the server and must never order writes.
 
-type Payload = Pick<Entry, keyof EntryFields | 'schemaVersion' | 'latitude' | 'longitude'>
+type Payload = Record<string, unknown>
 
 export type EntryRow = {
   id: string
@@ -79,25 +83,17 @@ export const PAGE_SIZE = 500
 
 const COLUMNS = 'id,codex,updated_at,deleted_at,payload'
 
-const PAYLOAD_KEYS = [
-  'schemaVersion',
-  'producer',
-  'wine',
-  'vintage',
-  'rating',
-  'grape',
-  'colour',
-  'country',
-  'region',
-  'dateTasted',
-  'latitude',
-  'longitude',
-] as const satisfies readonly (keyof Payload)[]
+// The schema version, then the fields the record's own codex carries.
+function payloadKeys(codex: string): readonly string[] {
+  return ['schemaVersion', ...specOf(codex).fields]
+}
 
-// The relation's check admits more than one codex; the wire carries only the
-// one the screens use.
-function wireCodex(entry: Entry): string {
-  if (entry.codex !== CODEX) throw new Error(`Entry ${entry.id} is not in codex ${CODEX}`)
+// The relation's check admits the two codices, and the wire carries those
+// two and no other.
+function wireCodex(entry: AnyEntry): string {
+  if (!CODICES.includes(entry.codex)) {
+    throw new Error(`Entry ${entry.id} is in codex ${entry.codex}, which is not sent`)
+  }
   return entry.codex
 }
 
@@ -109,15 +105,16 @@ function instant(value: string): string {
   return new Date(ms).toISOString()
 }
 
-function toPayload(entry: Entry): Payload {
-  const payload: Record<string, unknown> = {}
-  for (const key of PAYLOAD_KEYS) {
-    if (entry[key] !== undefined) payload[key] = entry[key]
+function toPayload(entry: AnyEntry): Payload {
+  const held = entry as unknown as Record<string, unknown>
+  const payload: Payload = {}
+  for (const key of payloadKeys(entry.codex)) {
+    if (held[key] !== undefined) payload[key] = held[key]
   }
-  return payload as Payload
+  return payload
 }
 
-export function toInsert(entry: Entry): EntryInsert {
+export function toInsert(entry: AnyEntry): EntryInsert {
   return {
     id: entry.id,
     codex: wireCodex(entry),
@@ -127,7 +124,7 @@ export function toInsert(entry: Entry): EntryInsert {
   }
 }
 
-export function toUpdate(entry: Entry): EntryUpdate {
+export function toUpdate(entry: AnyEntry): EntryUpdate {
   wireCodex(entry)
   return {
     updated_at: entry.updatedAt,
@@ -138,24 +135,24 @@ export function toUpdate(entry: Entry): EntryUpdate {
 
 // Only named columns are read, so created_at and user_id never reach the
 // entry, whatever the row carries.
-export function fromRow(row: PulledRow): Entry {
+export function fromRow(row: PulledRow): AnyEntry {
   const entry: Record<string, unknown> = { id: row.id, codex: row.codex }
-  for (const key of PAYLOAD_KEYS) {
+  for (const key of payloadKeys(row.codex)) {
     const value = row.payload[key]
     if (value !== undefined && value !== null) entry[key] = value
   }
   entry.updatedAt = instant(row.updated_at)
   if (row.deleted_at !== null) entry.deletedAt = instant(row.deleted_at)
-  return entry as unknown as Entry
+  return entry as unknown as AnyEntry
 }
 
-// The member's whole record for the codex, tombstones included, paged by
-// identifier as the local index orders it. No high-water mark is kept.
-export async function pull(client: Backend): Promise<Entry[]> {
-  const entries: Entry[] = []
+// The member's whole record, both codices, tombstones included, paged by
+// identifier. No high-water mark is kept.
+export async function pull(client: Backend): Promise<AnyEntry[]> {
+  const entries: AnyEntry[] = []
   let cursor: string | undefined
   for (;;) {
-    let query = client.from('entries').select(COLUMNS).eq('codex', CODEX)
+    let query = client.from('entries').select(COLUMNS).in('codex', [...CODICES])
     if (cursor !== undefined) query = query.gt('id', cursor)
     const { data, error } = await query.order('id').limit(PAGE_SIZE)
     if (error) throw error
@@ -166,8 +163,8 @@ export async function pull(client: Backend): Promise<Entry[]> {
 }
 
 export interface Pending {
-  insert: readonly Entry[]
-  update: readonly Entry[]
+  insert: readonly AnyEntry[]
+  update: readonly AnyEntry[]
 }
 
 export interface Pushed {
