@@ -124,6 +124,9 @@ function SignIn({ accepted, notice }: { accepted?: string; notice?: string }) {
         <form className="entry-form" onSubmit={verify}>
           <div className="form-required">
             <p className="book-line">{email}</p>
+            <ul className="screen-links">
+              <li><button type="button" onClick={back} disabled={busy}>Use a different address</button></li>
+            </ul>
             <label className="field">
               <span className="field-label">Code</span>
               <input
@@ -141,7 +144,6 @@ function SignIn({ accepted, notice }: { accepted?: string; notice?: string }) {
           {message}
 
           <nav className="screen-actions">
-            <button className="action" type="button" onClick={back} disabled={busy}>Change address</button>
             <button className="action" type="submit" disabled={busy}>Sign in</button>
           </nav>
         </form>
